@@ -30,3 +30,19 @@ jobs:
       - run: uvx ruff@0.17.7 check plugin
       - run: uvx ruff@0.17.7 format --check plugin
       - run: PYTHONPATH=plugin python3 -m unittest discover -s plugin/tests
+      - name: Install Hermes v0.23.2 in a disposable environment
+        run: |
+          git clone --depth 1 --branch v0.23.2 https://github.com/NousResearch/hermes-agent.git "$RUNNER_TEMP/hermes"
+          cd "$RUNNER_TEMP/hermes"
+          test "$(git rev-parse HEAD)" = ae2a81ccc00e9b7c06301523e5bb09608397149c
+          uv sync --locked --python 3.14
+      - name: Run the live gateway with a local model stub
+        run: PYTHONPATH=plugin "$RUNNER_TEMP/hermes/.venv/bin/python" -m unittest discover -v -s plugin/tests -p 'live*.py'
+      - name: Keep the disposable gateway logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-logs
+          path: ${{ runner.temp }}/talaria-*.log
+          retention-days: 3
+          if-no-files-found: ignore

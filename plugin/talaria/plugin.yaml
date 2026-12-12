@@ -1,0 +1,6 @@
+name: talaria
+label: Talaria
+kind: platform
+version: 1.0.0
+description: Send Hermes conversations and scheduled deliveries to Talaria.
+requires_hermes: ">=0.23.2,<0.24"
