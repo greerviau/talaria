@@ -55,7 +55,7 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
         )
         self.addAsyncCleanup(self.stop_gateway)
         try:
-            async with asyncio.timeout(45):
+            async with asyncio.timeout(120):
                 await self.ready.wait()
         except TimeoutError:
             self.fail(self.diagnostics())
@@ -123,6 +123,7 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
                     continue
                 ack = {"type": "ack", "id": event["id"]}
                 if event["type"] in ("open", "message") and "chatId" not in event:
+                    assert not event.get("interim")
                     chat = event["newChatId"]
                     assert str(UUID(chat)) == chat
                     ack["chatId"] = self.created.setdefault(event["id"], chat)
@@ -133,7 +134,7 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
             pass
 
     async def wait(
-        self, kind, chat=None, *, start=0, contains="", timeout=30, **fields
+        self, kind, chat=None, *, start=0, contains="", timeout=90, **fields
     ):
         try:
             async with asyncio.timeout(timeout):

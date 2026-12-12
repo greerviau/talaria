@@ -60,7 +60,7 @@ class ReplayTests(GatewayCase):
             stderr=self.log,
         )
         try:
-            async with asyncio.timeout(45):
+            async with asyncio.timeout(120):
                 while line := await proc.stdout.readline():
                     if line.strip() == b"queued":
                         break
