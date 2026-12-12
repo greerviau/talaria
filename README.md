@@ -2,12 +2,10 @@
 
 Talaria is a self-hosted messaging app for your [Hermes](https://github.com/NousResearch/hermes-agent) agent. You send a thought and leave. The app shows only the conversations that need you, and notifies your phone when one does.
 
-Nothing is built yet. This repo holds the design, and the [issues](https://github.com/greerviau/talaria/issues) hold the plan.
-
 ![The Talaria inbox on a desktop](design/mockups/desktop-inbox.png)
 
-| Inbox | Conversation | Approval |
-| --- | --- | --- |
+| Inbox                                          | Conversation                                                 | Approval                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
 | ![Phone inbox](design/mockups/phone-inbox.png) | ![Phone conversation](design/mockups/phone-conversation.png) | ![Approval and question prompts](design/mockups/phone-approval.png) |
 
 Each conversation is in one of three states:
@@ -19,6 +17,25 @@ Each conversation is in one of three states:
 Version 1 is an installable web app, Android first and Mac second, with a small server that runs next to Hermes. You reach it over Tailscale.
 
 The logo, mockups and design tokens are in [design/](design).
+
+## Development
+
+Use Node 22.18 or later in the Node 22 series, npm, Python 3 and uv.
+Run `npm ci` and `npm run dev` to start Vite and the server.
+The server listens on loopback port 7720. Vite forwards requests under `/api`.
+The [plugin protocol](docs/protocol.md) describes the gateway connection.
+
+Run the same checks as CI with the following commands.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+uvx ruff@0.17.7 check plugin
+uvx ruff@0.17.7 format --check plugin
+PYTHONPATH=plugin python3 -m unittest discover -s plugin/tests
+```
 
 ## License
 

@@ -1,0 +1,32 @@
+/* Colors from design/README.md. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fffefa, #121c1c);
+  --panel: light-dark(#f4f5ef, #192626);
+  --ink: light-dark(#182b29, #eff5ed);
+  --metadata: light-dark(#576863, #acbfb9);
+  --rule: light-dark(#182b2921, #eff5ed21);
+  --action: light-dark(#006c60, #77debf);
+  --on-action: light-dark(#fffefa, #102520);
+  --selection: light-dark(#def3ea, #1e4039);
+  --edge: light-dark(#758782, #849d95);
+  --approval: light-dark(#915100, #ffca7e);
+  --question: light-dark(#36568a, #abc9ff);
+  --failure: light-dark(#aa3827, #ffab95);
+  --highlight: light-dark(#ffe09c, #735015);
+  --avatar: light-dark(#e7eefb, #23354c);
+  --font: "Inter Variable", system-ui, sans-serif;
+  --font-code: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px / 1.5 var(--font);
+  letter-spacing: -0.02em;
+  background: var(--paper);
+  color: var(--ink);
+}

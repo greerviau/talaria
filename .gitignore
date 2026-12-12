@@ -1,1 +1,10 @@
+node_modules/
+dist/
 design/html/
+test-results/
+playwright-report/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
