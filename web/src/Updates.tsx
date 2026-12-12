@@ -15,7 +15,13 @@ const phases = {
   'recovery-failed': 'Recovery failed. Manual maintenance required.',
 }
 
-type Release = { version: string; notes: string; compatible: boolean; restartGateway: boolean }
+type Release = {
+  review: string
+  version: string
+  notes: string
+  compatible: boolean
+  restartGateway: boolean
+}
 type Job = { id: string; version: string; phase: keyof typeof phases; message?: string }
 type Status = {
   installed: string
@@ -31,7 +37,7 @@ function active(job?: Job) {
   return job && !['succeeded', 'rolled-back', 'failed', 'recovery-failed'].includes(job.phase)
 }
 
-type Action = 'open' | 'poll' | 'check' | { version: string; password: string }
+type Action = 'open' | 'poll' | 'check' | { review: string; version: string; password: string }
 
 function candidate(status?: Status) {
   const release = status?.latest
@@ -82,7 +88,7 @@ function useUpdates() {
       setReconnecting(false)
       setReview((release) =>
         installable(next) &&
-        release?.version === next.latest?.version &&
+        release?.review === next.latest?.review &&
         release?.restartGateway === next.latest?.restartGateway
           ? release
           : undefined,
@@ -91,6 +97,16 @@ function useUpdates() {
       if (current !== pending.current) return
       if (err instanceof RequestError && (!err.transient || err.status === 429)) {
         setError(errorText(err))
+        if (err.status === 409) {
+          setReview(undefined)
+          setStatus(undefined)
+          try {
+            const fresh = await api<Status>('/updates')
+            if (current === pending.current) setStatus(fresh)
+          } catch {
+            setReconnecting(true)
+          }
+        }
       } else {
         setReconnecting(true)
         setReview(undefined)
@@ -215,7 +231,7 @@ export function Updates() {
               const form = event.currentTarget
               const password = String(new FormData(form).get('password'))
               form.reset()
-              void request({ version: review.version, password })
+              void request({ version: review.version, review: review.review, password })
             }}
           >
             <strong>Install Talaria {review.version}?</strong>

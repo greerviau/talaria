@@ -4,7 +4,7 @@ import { encodeFile, errorText } from './api.ts'
 import { wake } from './Outbox.tsx'
 import { cached, draftKey, enqueue, remember, takeDraft } from './storage.ts'
 
-type Draft = { text: string; files: { key: string; file: File }[] }
+type Draft = { revision?: string; text: string; files: { key: string; file: File }[] }
 
 function attachment(file: File) {
   return { key: crypto.randomUUID(), file }
@@ -23,7 +23,7 @@ export function Composer({ device, waiting, chatId, agent, onStop, onSent }: Com
   const id = useId()
   const picker = useRef<HTMLInputElement>(null)
   const key = draftKey(chatId)
-  const [{ text, files }, setDraft] = useState<Draft>({ text: '', files: [] })
+  const [{ text, files, revision }, setDraft] = useState<Draft>({ text: '', files: [] })
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
@@ -42,6 +42,7 @@ export function Composer({ device, waiting, chatId, agent, onStop, onSent }: Com
       if (!shared || Date.now() - shared.created > 3600000)
         throw new Error('Shared draft expired. Share it again.')
       const combined = {
+        revision: crypto.randomUUID(),
         text: [draft.text, shared.text].filter(Boolean).join('\n'),
         files: [...draft.files, ...shared.files.map(attachment)],
       }
@@ -53,7 +54,8 @@ export function Composer({ device, waiting, chatId, agent, onStop, onSent }: Com
       .finally(() => setBusy(false))
   }, [chatId, device, key])
 
-  function edit(draft: Draft) {
+  function edit(value: Draft) {
+    const draft = { ...value, revision: crypto.randomUUID() }
     setDraft(draft)
     void remember(device, key, draft).catch(() => setError('Could not save draft on this device.'))
   }
@@ -72,7 +74,7 @@ export function Composer({ device, waiting, chatId, agent, onStop, onSent }: Com
         text,
         files: await Promise.all(files.map(({ file }) => encodeFile(file))),
       }
-      await enqueue(device, message)
+      await enqueue(device, message, revision)
       wake()
       setDraft({ text: '', files: [] })
       onSent()

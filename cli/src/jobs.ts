@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, linkSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compatible, latest, type Manifest, newer, pluginDigest } from './release.ts'
@@ -21,6 +21,10 @@ export type Job = {
     | 'recovery-failed'
   recoveries?: number
   message?: string
+}
+
+function review(manifest: Manifest, restartGateway: boolean) {
+  return createHash('sha256').update(JSON.stringify({ manifest, restartGateway })).digest('hex')
 }
 
 type Cache = { checkedAt: number; manifest?: Manifest; stale?: boolean }
@@ -84,7 +88,8 @@ export function updates(data: string, plugin: string, installed: string, fetcher
       checkedAt: cache?.checkedAt,
       stale: cache?.stale,
       error: cache?.stale ? 'Could not verify the latest release. Check again later.' : undefined,
-      latest: release,
+      latest: release &&
+        manifest && { ...release, review: review(manifest, release.restartGateway) },
       job: job && { id: job.id, version: job.version, phase: job.phase, message: job.message },
     }
   }
@@ -106,7 +111,7 @@ export function updates(data: string, plugin: string, installed: string, fetcher
     return status()
   }
 
-  function install(version: string) {
+  function install(version: string, confirmed: string) {
     const active = read<Job>(pending)
     if (active) return active.version === version ? status() : undefined
     const cache = read<Cache>(cachePath)
@@ -120,12 +125,14 @@ export function updates(data: string, plugin: string, installed: string, fetcher
       existsSync(join(data, 'cutover.json'))
     )
       return
+    const restartGateway = pluginDigest(plugin) !== m.pluginSha256
+    if (review(m, restartGateway) !== confirmed) return
     const job: Job = {
       id: randomUUID(),
       version,
       sha256: m.sha256,
       phase: 'queued',
-      restartGateway: pluginDigest(plugin) !== m.pluginSha256,
+      restartGateway,
     }
     save(pending, job, true)
     return status()

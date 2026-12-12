@@ -99,11 +99,16 @@ export function draftKey(chatId?: string) {
   return chatId ? `draft:/chats/${encodeURIComponent(chatId)}` : 'draft'
 }
 
-export function enqueue(device: string, message: Outgoing) {
+export function enqueue(device: string, message: Outgoing, revision?: string) {
   return transaction(
     'outbox',
     (store) => {
-      store.transaction.objectStore('inbox').delete(draftKey(message.chatId))
+      const inbox = store.transaction.objectStore('inbox')
+      const key = draftKey(message.chatId)
+      const saved = inbox.get(key)
+      saved.onsuccess = () => {
+        if (revision && saved.result?.revision === revision) inbox.delete(key)
+      }
       return store.add({ message })
     },
     device,

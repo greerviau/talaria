@@ -331,7 +331,7 @@ test('only the signed-in owner can confirm a known release, without accepting co
   server = await start(true)
   const confirm = (body: object, token = cookie, origin = server.origin) =>
     api('updates/install', token, 'POST', body, { origin })
-  const input = { password, version: '1.2.3' }
+  const input = { password, review: 'a'.repeat(64), version: '1.2.3' }
   expect((await api('updates')).status).toBe(401)
   expect((await confirm(input, '')).status).toBe(401)
   expect((await confirm(input, cookie, 'https://example.org')).status).toBe(403)
@@ -358,6 +358,7 @@ test('rate limits repeated update confirmation attempts without logging the devi
   for (let i = 0; i < 6; i++) {
     const response = await api('updates/install', cookie, 'POST', {
       version: '1.2.3',
+      review: 'a'.repeat(64),
       password: 'wrong',
     })
     expect(response.status).toBe(i === 5 ? 429 : 403)

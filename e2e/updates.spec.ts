@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test'
 import { login, signIn, test } from './fixture.ts'
 
 const latest = {
+  review: 'a'.repeat(64),
   version: '0.2.0',
   notes: 'Keep drafts and attachments across reloads. Search conversations faster.',
   compatible: true,
@@ -62,8 +63,8 @@ test('check on open, force a fresh check and confirm the reviewed version', asyn
   await expect(updates).toContainText('Update queued')
   await expect(updates.getByRole('button')).toHaveCount(0)
   expect(installs).toEqual([
-    { version: latest.version, password: 'wrong' },
-    { version: latest.version, password: 'sample' },
+    { version: latest.version, review: latest.review, password: 'wrong' },
+    { version: latest.version, review: latest.review, password: 'sample' },
   ])
 })
 
@@ -136,7 +137,9 @@ test('rejoin an update after restart and reload the app without losing a draft o
   phase = 'succeeded'
   await expect(reopened.getByText(/Update installed/)).toBeVisible()
   await expect(button(reopened, 'Reload')).toHaveCount(0)
-  await reopened.evaluate(() => window.dispatchEvent(new Event('app-update')))
+  await reopened.evaluate(() =>
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange')),
+  )
   await button(reopened, 'Reload').click()
   await expect(reopened.getByRole('dialog')).toHaveCount(0)
   const input = reopened.getByLabel('New conversation')
@@ -251,5 +254,50 @@ test('a lost install response resumes from status without resubmitting credentia
   await expect(page.getByText(/Reconnecting/)).toBeVisible()
   await expect(page.getByText(/Verifying update/)).toBeVisible()
   await expect(page.getByLabel('Talaria password')).toHaveCount(0)
-  expect(installs).toEqual([{ version: latest.version, password: 'sample' }])
+  expect(installs).toEqual([{ version: latest.version, review: latest.review, password: 'sample' }])
+})
+
+test('a changed release cancels confirmation and refreshes the reviewed plan', async ({
+  page,
+  server,
+}) => {
+  let changed = false
+  await page.route('**/api/updates**', (route) => {
+    if (route.request().url().endsWith('/install')) {
+      changed = true
+      return route.fulfill({ status: 409, json: { error: 'Release unavailable' } })
+    }
+    return route.fulfill({
+      json: changed
+        ? { ...release, latest: { ...latest, version: '0.3.0', review: 'b'.repeat(64) } }
+        : release,
+    })
+  })
+  await signIn(page, server)
+  await button(page, 'Settings').click()
+  await button(page, 'Install update').click()
+  await page.getByLabel('Talaria password').fill('sample')
+  await button(page, 'Confirm install').click()
+  await expect(button(page, 'Check for updates')).toBeVisible()
+  await expect(page.getByText('0.3.0')).toBeVisible()
+  await expect(page.getByLabel('Talaria password')).toHaveCount(0)
+})
+
+test('sending a draft preserves a newer edit in another tab', async ({ page, context, server }) => {
+  await signIn(page, server)
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await expect(button(page, 'Reload')).toHaveCount(0)
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
+  await expect(button(page, 'Reload')).toBeVisible()
+  const input = page.getByLabel('New conversation')
+  await input.fill('first')
+  const other = await context.newPage()
+  await other.goto(page.url())
+  const edit = other.getByLabel('New conversation')
+  await expect(edit).toHaveValue('first')
+  await edit.fill('newer')
+  await input.press('Enter')
+  await expect.poll(() => server.core.list()).toHaveLength(1)
+  await other.reload()
+  await expect(edit).toHaveValue('newer')
 })

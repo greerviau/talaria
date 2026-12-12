@@ -30,10 +30,11 @@ async function json<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
 export type UpdateService = {
   status: () => object
   check: (force: boolean) => Promise<object>
-  install: (version: string) => object | undefined
+  install: (version: string, review: string) => object | undefined
 }
 
 const confirmation = z.strictObject({
+  review: z.string().regex(/^[0-9a-f]{64}$/),
   password: z.string().min(1).max(16384),
   version: z
     .string()
@@ -213,7 +214,7 @@ export function mountClient(
       }
       if (result !== 'valid') return c.json({ error: 'Incorrect password' }, 403)
       if (paused()) return c.json({ error: 'Talaria is restarting' }, 503)
-      const state = updates.install(input.version)
+      const state = updates.install(input.version, input.review)
       if (!state) return c.json({ error: 'Release unavailable. Check for updates again.' }, 409)
       return c.json(state, 202)
     })
