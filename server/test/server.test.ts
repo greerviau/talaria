@@ -12,7 +12,7 @@ test('answers a health check on loopback', async () => {
   server = await startServer({ port: 0 })
   const response = await fetch(`http://127.0.0.1:${server.port}/api/health`)
   expect(response.status).toBe(200)
-  expect(await response.json()).toEqual({ ok: true })
+  expect(await response.json()).toEqual({ ok: true, pid: process.pid })
 })
 
 test('reports a port that is already in use', async () => {

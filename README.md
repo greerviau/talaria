@@ -18,10 +18,24 @@ Version 1 is an installable web app, Android first and Mac second, with a small 
 
 The logo, mockups and design tokens are in [design/](design).
 
+[Install or update Talaria](docs/install.md) on the host that runs Hermes.
+The installer configures the user service and the platform plugin. It prints
+the command to enable HTTPS on your tailnet.
+
 ## Development
 
 Use Node 22.18 or later in the Node 22 series, npm, Python 3 and uv.
-Run `npm ci` and `npm run dev` to start Vite and the server.
+Run `npm ci`. To try the UI with an in-memory database, start the development
+servers with a disposable password.
+
+```sh
+export TALARIA_PASSWORD_HASH="$(node --input-type=module -e "import {hashPassword} from './server/src/auth.ts'; console.log(await hashPassword('local-demo'))")"
+npm run dev
+```
+
+Sign in with `local-demo`. Without a paired gateway, messages stay in Working.
+Use the production build to test offline mode and notifications.
+
 The server listens on loopback port 7720. Vite forwards requests under `/api`.
 The [plugin protocol](docs/protocol.md) describes the gateway connection.
 
@@ -32,6 +46,8 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npx playwright install chromium --only-shell
+npm run browser
 uvx ruff@0.17.7 check plugin
 uvx ruff@0.17.7 format --check plugin
 PYTHONPATH=plugin python3 -m unittest discover -s plugin/tests

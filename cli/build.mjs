@@ -1,3 +1,4 @@
+import { cpSync, rmSync } from 'node:fs'
 import { build } from 'esbuild'
 
 await build({
@@ -12,4 +13,10 @@ await build({
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)`,
   },
+})
+
+rmSync('../dist/plugin', { recursive: true, force: true })
+cpSync('../plugin/talaria', '../dist/plugin/talaria', {
+  recursive: true,
+  filter: (path) => !path.endsWith('__pycache__') && !path.endsWith('.pyc'),
 })
