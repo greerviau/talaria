@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "server" }, { "path": "web" }, { "path": "cli" }]
+  "references": [{ "path": "server" }, { "path": "web" }, { "path": "cli" }, { "path": "e2e" }]
 }

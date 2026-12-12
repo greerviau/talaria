@@ -18,10 +18,12 @@
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc --build --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "browser": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
     "@types/node": "22.20.8",
     "concurrently": "10.1.0",
     "esbuild": "0.28.2",

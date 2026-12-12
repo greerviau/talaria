@@ -1,0 +1,257 @@
+import {
+  ArrowLeft,
+  Check,
+  CircleAlert,
+  CircleStop,
+  Clock,
+  Settings as Gear,
+  Loader,
+  MessageCircleQuestionMark,
+  Reply,
+  Search,
+  ShieldAlert,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Wordmark } from './Account.tsx'
+import { type Conversation, errorText, type Hit } from './api.ts'
+import { Composer } from './Composer.tsx'
+import { useResource } from './live.ts'
+
+const states = { inbox: 'Inbox', working: 'Working', done: 'Done' }
+type View = keyof typeof states
+const empty = {
+  inbox: 'No conversations need you. Start one below.',
+  working: 'Nothing running. Send a message to start a conversation.',
+  done: 'Mark a conversation Done to keep it here.',
+}
+const reasons = {
+  reply: [Reply, 'Reply'],
+  approval: [ShieldAlert, 'Approval needed'],
+  clarify: [MessageCircleQuestionMark, 'Question'],
+  failure: [CircleAlert, 'Run failed'],
+  scheduled: [Clock, 'Scheduled'],
+  stopped: [CircleStop, 'Stopped'],
+  working: [Loader, 'Working'],
+  done: [Check, 'Done'],
+} as const
+
+export function Time({ date, relative }: { date: number; relative?: boolean }) {
+  const time = new Date(date)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  const label =
+    !relative || time.toDateString() === today.toDateString()
+      ? time
+          .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
+          .replace(/^0(?=\d)/, '')
+      : time.toDateString() === yesterday.toDateString()
+        ? 'Yesterday'
+        : time.toLocaleDateString([], { month: 'short', day: 'numeric' })
+  return (
+    <time dateTime={time.toISOString()} title={time.toLocaleString()}>
+      {label}
+    </time>
+  )
+}
+
+export function Highlight({
+  text,
+  query,
+  excerpt,
+}: {
+  text: string
+  query?: string
+  excerpt?: boolean
+}) {
+  if (!query) return text
+  const tokens = /[\p{L}\p{M}\p{N}]+/gu
+  const fold = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const words = new Set(query.match(tokens)?.map(fold))
+  const parts = []
+  let start = 0
+  let end = excerpt ? 160 : text.length
+  let offset = 0
+  for (const match of text.matchAll(tokens)) {
+    if (parts.length && match.index >= end) break
+    if (!words.has(fold(match[0]))) continue
+    if (!parts.length && excerpt) {
+      start = Math.max(0, match.index - 40)
+      offset = start
+      end = start + 160
+    }
+    parts.push(text.slice(offset, match.index), <mark key={match.index}>{match[0]}</mark>)
+    offset = match.index + match[0].length
+    end = Math.max(end, offset)
+  }
+  return (
+    <>
+      {start > 0 && '...'}
+      {parts}
+      {text.slice(offset, end)}
+      {end < text.length && '...'}
+    </>
+  )
+}
+
+type Selection = { selected: string | null; open: (id: string, messageId?: string) => void }
+export function Row({
+  chat,
+  hit,
+  query,
+  selected,
+  open,
+}: Selection & {
+  chat: Conversation
+  hit?: Hit
+  query?: string
+}) {
+  const reason = chat.state === 'inbox' ? chat.reason : chat.state
+  const [Icon, label] = reasons[reason]
+  const preview =
+    chat.reason === 'reply'
+      ? chat.snippet.replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1')
+      : chat.snippet
+  return (
+    <button
+      type="button"
+      className={`row ${reason} ${chat.unread ? 'unread' : ''} ${selected === chat.id ? 'selected' : ''}`}
+      onClick={() => open(chat.id, hit?.messageId)}
+    >
+      <span className="meta">
+        <span className="reason">
+          <Icon size={17} />
+          {hit ? states[chat.state] : label}
+        </span>
+        <Time date={chat.lastActivity} relative />
+        {chat.unread && <span className="dot" role="img" aria-label="Unread" />}
+      </span>
+      <strong>
+        <Highlight text={chat.title} query={query} />
+      </strong>
+      <span className="snippet">
+        <Highlight text={hit?.text ?? preview} query={query} excerpt />
+      </span>
+    </button>
+  )
+}
+
+type InboxProps = Selection & {
+  settings: () => void
+  closeChat: () => void
+  searching: boolean
+  search: (value: boolean) => void
+}
+export function Inbox({ settings, closeChat, searching, search, ...selection }: InboxProps) {
+  const [view, setView] = useState<View>('inbox')
+  const [query, setQuery] = useState('')
+  const [term, setTerm] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (searching) field.current?.focus()
+  }, [searching])
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTerm(query.trim()), 150)
+    return () => window.clearTimeout(timer)
+  }, [query])
+  const list = useResource<Conversation[]>('/chats')
+  const hits = useResource<Hit[]>(
+    searching && term ? `/search?q=${encodeURIComponent(term)}` : null,
+  )
+  const chats = list.value?.filter((chat) => chat.state === view)
+  return (
+    <aside className="side">
+      {searching ? (
+        <>
+          <div className="search">
+            <div className="flex">
+              <button type="button" aria-label="Back" onClick={() => search(false)}>
+                <ArrowLeft size={22} />
+              </button>
+              <label htmlFor="query">Search all conversations</label>
+            </div>
+            <div className="bar">
+              <Search size={22} />
+              <input
+                type="search"
+                id="query"
+                ref={field}
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="scroll results">
+            {hits.error !== undefined && (
+              <p className="empty" role="alert">
+                {errorText(hits.error)}
+              </p>
+            )}
+            {hits.value?.map((hit) => (
+              <Row
+                key={`${hit.chat.id}/${hit.messageId}`}
+                chat={hit.chat}
+                hit={hit}
+                query={term}
+                {...selection}
+              />
+            ))}
+            {hits.value?.length === 0 && <p className="empty">No matches. Try another word.</p>}
+          </div>
+        </>
+      ) : (
+        <>
+          <header className="top">
+            <Wordmark />
+            <button type="button" aria-label="Settings" onClick={settings}>
+              <Gear size={21} />
+            </button>
+            <button type="button" aria-label="Search conversations" onClick={() => search(true)}>
+              <Search size={22} />
+            </button>
+          </header>
+          <nav className="tabs" aria-label="Conversations">
+            {(Object.keys(states) as View[]).map((state) => (
+              <button
+                key={state}
+                type="button"
+                aria-pressed={view === state}
+                onClick={() => {
+                  setView(state)
+                  closeChat()
+                }}
+              >
+                {states[state]}
+                {state !== 'done' && (
+                  <span className="count">
+                    {list.value?.filter((chat) => chat.state === state).length ?? 0}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          <div className="scroll" key={view}>
+            {list.error !== undefined && (
+              <p className="empty" role="alert">
+                {errorText(list.error)}
+              </p>
+            )}
+            {chats?.map((chat) => (
+              <Row key={chat.id} chat={chat} {...selection} />
+            ))}
+            {chats?.length === 0 && <p className="empty">{empty[view]}</p>}
+          </div>
+        </>
+      )}
+      <div hidden={searching}>
+        <Composer
+          onSent={() => {
+            setView('inbox')
+            closeChat()
+          }}
+        />
+      </div>
+    </aside>
+  )
+}
