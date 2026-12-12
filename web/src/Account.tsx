@@ -1,9 +1,10 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, type Device, errorText, post, refresh, type Session, signOut } from './api.ts'
 import { useResource } from './live.ts'
 import { Notifications } from './Notifications.tsx'
 import { changeDevice } from './storage.ts'
+import { Updates } from './Updates.tsx'
 
 export function Wordmark() {
   return <span className="wordmark" role="img" aria-label="Talaria" />
@@ -58,7 +59,15 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   )
 }
 
-export function Settings({ session, close }: { session: Session; close: () => void }) {
+export function Settings({
+  session,
+  close,
+  children,
+}: {
+  session: Session
+  close: () => void
+  children: ReactNode
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const devices = useResource<Device[]>('/devices')
   const [error, setError] = useState('')
@@ -86,6 +95,8 @@ export function Settings({ session, close }: { session: Session; close: () => vo
           <X />
         </button>
       </header>
+      {children}
+      <Updates />
       <Notifications />
       <h3>Devices</h3>
       {devices.value?.map((device) => (

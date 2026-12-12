@@ -168,9 +168,15 @@ function Transcript({
   )
 }
 
-type ChatProps = { id: string; messageId?: string; close: () => void; visible: boolean }
+type ChatProps = {
+  device: string
+  id: string
+  messageId?: string
+  close: () => void
+  visible: boolean
+}
 
-export function Chat({ id, messageId, close, visible }: ChatProps) {
+export function Chat({ device, id, messageId, close, visible }: ChatProps) {
   const path = chatPath(id)
   const { value: chat, error } = useResource<Detail>(path)
   const [failure, fail] = useState('')
@@ -269,6 +275,7 @@ export function Chat({ id, messageId, close, visible }: ChatProps) {
         <>
           <Transcript chat={chat} messageId={messageId} follow={follow} fail={fail} />
           <Composer
+            device={device}
             waiting={waiting}
             chatId={id}
             agent={chat.agentName}

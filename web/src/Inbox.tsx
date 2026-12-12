@@ -137,12 +137,20 @@ export function Row({
 }
 
 type InboxProps = Selection & {
+  device: string
   settings: () => void
   closeChat: () => void
   searching: boolean
   search: (value: boolean) => void
 }
-export function Inbox({ settings, closeChat, searching, search, ...selection }: InboxProps) {
+export function Inbox({
+  device,
+  settings,
+  closeChat,
+  searching,
+  search,
+  ...selection
+}: InboxProps) {
   const [view, setView] = useState<View>('inbox')
   const [query, setQuery] = useState('')
   const [term, setTerm] = useState('')
@@ -246,6 +254,7 @@ export function Inbox({ settings, closeChat, searching, search, ...selection }: 
       )}
       <div hidden={searching}>
         <Composer
+          device={device}
           onSent={() => {
             setView('inbox')
             closeChat()

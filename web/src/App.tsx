@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
 import { errorText, restore, type Session } from './api.ts'
 import { Chat } from './Chat.tsx'
@@ -16,7 +16,7 @@ function route() {
   }
 }
 
-function Mailbox({ session }: { session: Session }) {
+function Mailbox({ session, children }: { session: Session; children: ReactNode }) {
   const [{ id, messageId, searching }, setRoute] = useState(route)
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
@@ -59,9 +59,11 @@ function Mailbox({ session }: { session: Session }) {
   }
   return (
     <>
+      {!settings && children}
       <Outbox device={session.id} />
       <main className={id ? 'opened' : ''}>
         <Inbox
+          device={session.id}
           selected={id}
           open={open}
           closeChat={closeChat}
@@ -71,6 +73,7 @@ function Mailbox({ session }: { session: Session }) {
         />
         {id ? (
           <Chat
+            device={session.id}
             key={id}
             id={id}
             messageId={messageId}
@@ -82,7 +85,11 @@ function Mailbox({ session }: { session: Session }) {
             <p className="empty">Open a conversation to read it here.</p>
           </section>
         )}
-        {settings && <Settings session={session} close={() => setSettings(false)} />}
+        {settings && (
+          <Settings session={session} close={() => setSettings(false)}>
+            {children}
+          </Settings>
+        )}
       </main>
     </>
   )
@@ -125,17 +132,20 @@ export function App() {
         </div>
       )
     )
-  return (
+  const notice = (update || installFailed) && (
+    <div className="notice">
+      {update ? 'Update available' : 'Offline installation failed'}
+      <button type="button" onClick={() => location.reload()}>
+        Reload
+      </button>
+    </div>
+  )
+  return session ? (
+    <Mailbox session={session}>{notice}</Mailbox>
+  ) : (
     <>
-      {(update || installFailed) && (
-        <div className="notice">
-          {update ? 'Update available' : 'Offline installation failed'}
-          <button type="button" onClick={() => location.reload()}>
-            Reload
-          </button>
-        </div>
-      )}
-      {session ? <Mailbox session={session} /> : <Login onLogin={setSession} />}
+      {notice}
+      <Login onLogin={setSession} />
     </>
   )
 }

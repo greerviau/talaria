@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { startServer } from '@talaria/server'
 import { install, uninstall } from './install.ts'
-
+import { updates } from './jobs.ts'
 import { version } from './version.ts'
 import { applyUpdate, localHost } from './worker.ts'
 
@@ -52,6 +52,13 @@ export async function run(args: string[], output: Output): Promise<number> {
       const server = await startServer({
         port: Number(values.port ?? process.env.TALARIA_PORT ?? 7720),
         version,
+        updates:
+          data &&
+          home &&
+          existsSync(join(data, 'release.pub')) &&
+          existsSync(join(data, 'updater/env'))
+            ? updates(data, join(home, 'plugins/platforms/talaria'), version)
+            : undefined,
         paused: data ? () => existsSync(join(data, 'cutover.json')) : undefined,
         dbPath: process.env.TALARIA_DB,
         secret: process.env.TALARIA_SECRET,

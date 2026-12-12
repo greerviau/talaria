@@ -81,8 +81,9 @@ export function remember(device: string, path: string, value: unknown) {
         const keys = store.getAllKeys()
         keys.onsuccess = () => {
           for (const key of keys.result) {
-            if (typeof key === 'string' && key.startsWith('/chats/') && !ids.has(key))
-              store.delete(key)
+            if (typeof key !== 'string') continue
+            const path = key.replace(/^draft:/, '')
+            if (path.startsWith('/chats/') && !ids.has(path)) store.delete(key)
           }
         }
       }
@@ -94,8 +95,20 @@ export function remember(device: string, path: string, value: unknown) {
 
 export const forgetChat = (device: string, path: string) =>
   transaction('inbox', (store) => store.delete(path), device)
-export const enqueue = (device: string, message: Outgoing) =>
-  transaction('outbox', (store) => store.add({ message }), device)
+export function draftKey(chatId?: string) {
+  return chatId ? `draft:/chats/${encodeURIComponent(chatId)}` : 'draft'
+}
+
+export function enqueue(device: string, message: Outgoing) {
+  return transaction(
+    'outbox',
+    (store) => {
+      store.transaction.objectStore('inbox').delete(draftKey(message.chatId))
+      return store.add({ message })
+    },
+    device,
+  )
+}
 export const remove = (device: string, key: IDBValidKey) =>
   transaction('outbox', (store) => store.delete(key), device)
 export const replace = (device: string, key: IDBValidKey, entry: Entry) =>

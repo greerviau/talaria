@@ -14,8 +14,21 @@ let hash: string
 let dir: string
 let server: Awaited<ReturnType<typeof start>>
 
-async function start() {
-  const running = await startServer({ port: 0, dbPath: join(dir, 'test.db'), passwordHash: hash })
+const updates = {
+  status: () => ({ enabled: true }),
+  check: async (force: boolean) => ({ force }),
+  install: vi.fn((version: string) =>
+    version === '1.2.3' ? { job: { id: 'test', version } } : undefined,
+  ),
+}
+
+async function start(withUpdates = false) {
+  const running = await startServer({
+    updates: withUpdates ? updates : undefined,
+    port: 0,
+    dbPath: join(dir, 'test.db'),
+    passwordHash: hash,
+  })
   return { ...running, origin: `http://127.0.0.1:${running.port}` }
 }
 
@@ -309,4 +322,45 @@ test('drops visibility when a device stops responding to heartbeats', async () =
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('only the signed-in owner can confirm a known release, without accepting commands or URLs', async () => {
+  const { cookie } = await login('phone')
+  expect(await (await api('updates', cookie)).json()).toMatchObject({ enabled: false })
+  await server.close()
+  server = await start(true)
+  const confirm = (body: object, token = cookie, origin = server.origin) =>
+    api('updates/install', token, 'POST', body, { origin })
+  const input = { password, version: '1.2.3' }
+  expect((await api('updates')).status).toBe(401)
+  expect((await confirm(input, '')).status).toBe(401)
+  expect((await confirm(input, cookie, 'https://example.org')).status).toBe(403)
+  expect((await confirm({ ...input, url: 'https://example.org' })).status).toBe(400)
+  expect((await confirm({ ...input, version: 'main' })).status).toBe(400)
+  expect((await confirm({ ...input, password: 'incorrect' })).status).toBe(403)
+  expect(updates.install).not.toHaveBeenCalled()
+  expect(await (await api('updates/check', cookie, 'POST', { force: true })).json()).toEqual({
+    force: true,
+  })
+  expect((await confirm({ ...input, version: '1.0.0' })).status).toBe(409)
+  const accepted = await confirm(input)
+  expect(accepted.status).toBe(202)
+  expect(await accepted.json()).toEqual({ job: { version: '1.2.3', id: 'test' } })
+  await api('logout', cookie, 'POST')
+  expect((await confirm(input)).status).toBe(401)
+  expect(updates.install).toHaveBeenCalledTimes(2)
+})
+
+test('rate limits repeated update confirmation attempts without logging the device out', async () => {
+  await server.close()
+  server = await start(true)
+  const { cookie } = await login('phone')
+  for (let i = 0; i < 6; i++) {
+    const response = await api('updates/install', cookie, 'POST', {
+      version: '1.2.3',
+      password: 'wrong',
+    })
+    expect(response.status).toBe(i === 5 ? 429 : 403)
+  }
+  expect((await api('session', cookie)).status).toBe(200)
 })

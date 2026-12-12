@@ -42,6 +42,14 @@ systemctl --user status talaria.service
 journalctl --user -u talaria.service -n 50
 ```
 
+## Install a signed update from Settings
+
+Open Settings to check for a stable release. Talaria checks at most once a day unless you select Check for updates. Review the release notes and the services that will restart. Select Install update and enter your Talaria password. You can close the app after it shows the queued job.
+
+Talaria waits for you to retry if the gateway has active work or a prompt needs an answer. It restarts Hermes only when the plugin changes. Open Settings on any signed-in device to see the result. Select Reload when the web app offers the new version.
+
+Publishing a release never installs it automatically. The updater leaves Node, Hermes itself, the operating system and Tailscale unchanged.
+
 ## Recover an interrupted update
 
 With a release key, the installer enables `talaria-update.path`. It starts a separate user service when a confirmed request appears. The worker stays outside the app directory. A manual installation refreshes the worker and its Hermes executable path.
