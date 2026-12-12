@@ -4,7 +4,7 @@ import { request } from 'node:http'
 import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { hashPassword } from '../src/auth.ts'
 import { startServer } from '../src/server.ts'
@@ -283,4 +283,30 @@ test('rejected upgrades release half-open clients and tolerate resets', async ()
     socket.destroy()
   }
   expect((await api('health')).ok).toBe(true)
+})
+
+test('drops visibility when a device stops responding to heartbeats', async () => {
+  await server.close()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    server = await start()
+    const { cookie } = await login('phone')
+    const ws = new WebSocket(`${server.origin.replace('http', 'ws')}/api/live`, {
+      headers: { cookie, origin: server.origin },
+      autoPong: false,
+    })
+    await once(ws, 'open')
+    ws.send(JSON.stringify({ type: 'visible', chatId: 'active' }))
+    await expect.poll(() => server.visible('active')).toBe(true)
+    const ping = once(ws, 'ping')
+    vi.advanceTimersByTime(30000)
+    await ping
+    expect(server.visible('active')).toBe(true)
+    const closed = once(ws, 'close')
+    vi.advanceTimersByTime(30000)
+    await closed
+    expect(server.visible('active')).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
 })
