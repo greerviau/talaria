@@ -1,9 +1,12 @@
 import { parseArgs } from 'node:util'
 import { startServer } from '@talaria/server'
+import { install, uninstall } from './install.ts'
 
 const USAGE = `Usage: talaria <command>
 
 Commands:
+  install                 Install or update the service and Hermes plugin
+  uninstall               Remove the service and plugin
   serve [--port <port>]   Run the Talaria server on 127.0.0.1 (default port 7720)
 `
 
@@ -16,6 +19,19 @@ export interface Output {
 export async function run(args: string[], output: Output): Promise<number> {
   const [command, ...rest] = args
   switch (command) {
+    case 'install':
+    case 'uninstall':
+      if (rest.length) {
+        output.err(USAGE)
+        return 2
+      }
+      try {
+        await (command === 'install' ? install : uninstall)(output)
+        return 0
+      } catch (error) {
+        output.err(`Talaria: ${error instanceof Error ? error.message : String(error)}\n`)
+        return 1
+      }
     case 'serve': {
       const { values } = parseArgs({ args: rest, options: { port: { type: 'string' } } })
       const server = await startServer({
