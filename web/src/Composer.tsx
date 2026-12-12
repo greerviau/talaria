@@ -16,6 +16,7 @@ export function Composer({ chatId, agent, onStop, onSent }: ComposerProps) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const attempt = useRef<{ text: string; files: typeof files; id: string } | null>(null)
   async function send() {
     if (busy || !(text.trim() || files.length)) return
     setBusy(true)
@@ -24,13 +25,17 @@ export function Composer({ chatId, agent, onStop, onSent }: ComposerProps) {
       if (files.reduce((sum, { file }) => sum + file.size, 0) > 20 * 1024 * 1024) {
         throw new Error('Attachments must total 20 MB or less.')
       }
+      if (!attempt.current || attempt.current.text !== text || attempt.current.files !== files) {
+        attempt.current = { text, files, id: crypto.randomUUID() }
+      }
       const message = {
-        id: crypto.randomUUID(),
+        id: attempt.current.id,
         chatId,
         text,
         files: await Promise.all(files.map(({ file }) => encodeFile(file))),
       }
       await post('/send', message)
+      attempt.current = null
       setText('')
       setFiles([])
       onSent()

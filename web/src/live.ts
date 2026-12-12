@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, refresh } from './api.ts'
+import { api, RequestError, refresh } from './api.ts'
 
 // Coalesce edits while a fetch is outstanding. A continuous stream must still render.
 export function useResource<T>(path: string | null): { value?: T; error?: unknown } {
@@ -22,7 +22,15 @@ export function useResource<T>(path: string | null): { value?: T; error?: unknow
           const value = await api<T>(path)
           if (!disposed) setResult({ path, value })
         } catch (error) {
-          if (!disposed) setResult({ path, error })
+          if (!disposed)
+            setResult((previous) => ({
+              path,
+              error,
+              value:
+                previous?.path === path && (!(error instanceof RequestError) || error.status >= 500)
+                  ? previous.value
+                  : undefined,
+            }))
         }
       } while (pending && !disposed)
       fetching = false

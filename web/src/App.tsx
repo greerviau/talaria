@@ -32,7 +32,7 @@ function Mailbox({ session }: { session: Session }) {
   }, [])
   function open(chat: string, messageId?: string) {
     const path = `/chat/${encodeURIComponent(chat)}`
-    const state = { searching, messageId, fromList: true }
+    const state = { searching, messageId, fromList: !id || !!history.state?.fromList }
     if (id) history.replaceState(state, '', path)
     else history.pushState(state, '', path)
     setRoute(route())

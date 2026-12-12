@@ -188,7 +188,7 @@ export function Chat({ id, messageId, close, visible }: ChatProps) {
       refresh()
     }
   }
-  const working = chat?.state === 'working'
+  const working = chat?.active || chat?.state === 'working'
   const done = chat?.state === 'done'
   return (
     <section className="detail" aria-label="Conversation">

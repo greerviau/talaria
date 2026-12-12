@@ -8,6 +8,7 @@ export type Conversation = {
   hasPhoto: boolean
   state: 'inbox' | 'working' | 'done'
   reason: 'reply' | 'approval' | 'clarify' | 'failure' | 'scheduled' | 'stopped'
+  active: boolean
   unread: boolean
   lastActivity: number
   snippet: string

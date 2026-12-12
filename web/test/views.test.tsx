@@ -12,6 +12,7 @@ const chat: Conversation = {
   hasPhoto: false,
   reason: 'failure',
   state: 'inbox',
+  active: false,
   unread: true,
   lastActivity: 1,
   snippet: 'Disk full',
@@ -53,4 +54,10 @@ test('file links encode ids and only preview supported image types', () => {
   expect(result).toContain('42 KB')
   expect(result.match(/<img/g)).toHaveLength(1)
   expect(result).toContain('download="a.svg"')
+})
+
+test('highlight follows whole words even when the index folds accents', () => {
+  expect(html(<Highlight text={'cafeteria and caf\u00e9'} query="CAFE" />)).toBe(
+    'cafeteria and <mark>caf\u00e9</mark>',
+  )
 })

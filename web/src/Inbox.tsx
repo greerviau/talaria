@@ -64,23 +64,32 @@ export function Highlight({
   query?: string
   excerpt?: boolean
 }) {
-  const words = query?.match(/[\p{L}\p{M}\p{N}]+/gu)
-  if (!words) return text
-  const pattern = new RegExp(`(${words.join('|')})`, 'iu')
-  const start = excerpt ? Math.max(0, text.search(pattern) - 40) : 0
-  const snippet = excerpt ? text.slice(start, start + 160) : text
+  if (!query) return text
+  const tokens = /[\p{L}\p{M}\p{N}]+/gu
+  const fold = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const words = new Set(query.match(tokens)?.map(fold))
   const parts = []
+  let start = 0
+  let end = excerpt ? 160 : text.length
   let offset = 0
-  for (const match of snippet.matchAll(new RegExp(pattern, 'giu'))) {
-    parts.push(snippet.slice(offset, match.index), <mark key={match.index}>{match[0]}</mark>)
+  for (const match of text.matchAll(tokens)) {
+    if (parts.length && match.index >= end) break
+    if (!words.has(fold(match[0]))) continue
+    if (!parts.length && excerpt) {
+      start = Math.max(0, match.index - 40)
+      offset = start
+      end = start + 160
+    }
+    parts.push(text.slice(offset, match.index), <mark key={match.index}>{match[0]}</mark>)
     offset = match.index + match[0].length
+    end = Math.max(end, offset)
   }
   return (
     <>
       {start > 0 && '...'}
       {parts}
-      {snippet.slice(offset)}
-      {start + snippet.length < text.length && '...'}
+      {text.slice(offset, end)}
+      {end < text.length && '...'}
     </>
   )
 }
