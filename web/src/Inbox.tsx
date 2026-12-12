@@ -108,6 +108,10 @@ export function Row({
 }) {
   const reason = chat.state === 'inbox' ? chat.reason : chat.state
   const [Icon, label] = reasons[reason]
+  const preview =
+    chat.reason === 'reply'
+      ? chat.snippet.replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1')
+      : chat.snippet
   return (
     <button
       type="button"
@@ -126,7 +130,7 @@ export function Row({
         <Highlight text={chat.title} query={query} />
       </strong>
       <span className="snippet">
-        <Highlight text={hit?.text ?? chat.snippet} query={query} excerpt />
+        <Highlight text={hit?.text ?? preview} query={query} excerpt />
       </span>
     </button>
   )
