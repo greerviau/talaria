@@ -1,4 +1,4 @@
-/* Colors from design/README.md. */
+/* Tokens from design/README.md. */
 :root {
   color-scheme: light dark;
   --paper: light-dark(#fffefa, #121c1c);
@@ -15,6 +15,21 @@
   --failure: light-dark(#aa3827, #ffab95);
   --highlight: light-dark(#ffe09c, #735015);
   --avatar: light-dark(#e7eefb, #23354c);
+  --control-size: 48px;
+  --subject-size: 17px;
+  --metadata-size: 13px;
+  --list-size: 15px;
+  --code-size: 14px;
+  --message-size: 16px;
+  --message-line: 24px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
   --font: "Inter Variable", system-ui, sans-serif;
   --font-code: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
 }
@@ -25,7 +40,7 @@
 
 body {
   margin: 0;
-  font: 16px / 1.5 var(--font);
+  font: var(--message-size) / var(--message-line) var(--font);
   letter-spacing: -0.02em;
   background: var(--paper);
   color: var(--ink);

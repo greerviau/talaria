@@ -35,16 +35,16 @@ ID used for edits and the request ID used for prompts.
 Fields below are in addition to `type` and `id`. A question mark means optional.
 IDs, text, names and titles are strings. Flags are booleans and default to false.
 
-| Type     | Fields                                                 | Effect                                                                                                                                                                  |
-| -------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| open     | title?                                                 | Reserve a conversation for a continuable delivery. The acknowledgement supplies its chat ID.                                                                            |
-| message  | chatId?, messageId, text, interim?, proactive?, files? | Append an agent message. Omit chatId for a new notice. Use the returned chat ID for more files from that delivery. Set proactive for a notice sent to an existing chat. |
-| edit     | chatId, messageId, text                                | Replace the text of the named agent message.                                                                                                                            |
-| start    | chatId                                                 | Mark the conversation Working.                                                                                                                                          |
-| complete | chatId, outcome                                        | End the turn with success, failure or stopped.                                                                                                                          |
-| title    | chatId, title                                          | Supply a session title unless the owner renamed the conversation.                                                                                                       |
-| prompt   | chatId, requestId, kind, text, options                 | Show an approval or clarify request.                                                                                                                                    |
-| expire   | chatId, requestId                                      | Retire an unanswered prompt.                                                                                                                                            |
+| Type     | Fields                                                 | Effect                                                                                                                                                              |
+| -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| open     | title?                                                 | Reserve a conversation for a continuable delivery. The acknowledgement supplies its chat ID.                                                                        |
+| message  | chatId?, messageId, text, interim?, proactive?, files? | Set proactive to true for new and targeted notices. Omit chatId for a new notice. Reuse the returned chat ID with proactive false for later files in that delivery. |
+| edit     | chatId, messageId, text                                | Replace the text of the named agent message.                                                                                                                        |
+| start    | chatId                                                 | Mark the conversation Working.                                                                                                                                      |
+| complete | chatId, outcome                                        | End the turn with success, failure or stopped.                                                                                                                      |
+| title    | chatId, title                                          | Supply a session title unless the owner renamed the conversation.                                                                                                   |
+| prompt   | chatId, requestId, kind, text, options                 | Show an approval or clarify request.                                                                                                                                |
+| expire   | chatId, requestId                                      | Retire an unanswered prompt.                                                                                                                                        |
 
 A prompt's kind is `approval` or `clarify`. Text holds the full command or
 question. Options are an array of strings. For approval, send only the offered
