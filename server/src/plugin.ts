@@ -17,6 +17,7 @@ export function mountPlugin(core: Core, secret?: string, paused = () => false) {
   const gateways = new Map<string, WebSocket>()
 
   let instanceId: string | undefined
+  let pluginSha256: string | undefined
 
   function connect(ws: WebSocket) {
     let agent: string | undefined
@@ -80,7 +81,10 @@ export function mountPlugin(core: Core, secret?: string, paused = () => false) {
           if (gateway) {
             gateways.get(agent)?.terminate()
             gateways.set(agent, ws)
-            if (agent === 'hermes') instanceId = parsed.data.instanceId
+            if (agent === 'hermes') {
+              instanceId = parsed.data.instanceId
+              pluginSha256 = parsed.data.pluginSha256
+            }
           }
           // Authenticate during health checks, but do not release the gateway
           // outbox or touch the database until the switch has committed.
@@ -169,6 +173,7 @@ export function mountPlugin(core: Core, secret?: string, paused = () => false) {
 
   return {
     upgrade,
+    digest: () => pluginSha256,
     gateway: () => (gateways.get('hermes')?.readyState === WebSocket.OPEN ? instanceId : undefined),
     close() {
       for (const ws of sockets.clients) ws.terminate()

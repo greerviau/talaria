@@ -46,9 +46,11 @@ journalctl --user -u talaria.service -n 50
 
 With a release key, the installer enables `talaria-update.path`. It starts a separate user service when a confirmed request appears. The worker stays outside the app directory. A manual installation refreshes the worker and its Hermes executable path.
 
+Plugin changes require a systemd-managed Hermes gateway. A manually started gateway can still receive web and server updates without a restart. Use the manual installer for plugin changes on that setup.
+
 If the worker stops during a switch, it uses the journal to restore the previous files. It takes a temporary SQLite snapshot while Talaria is stopped. Both releases must use the same database schema. Recovery keeps the live database and discards the snapshot after the health check.
 
-If automatic recovery fails, check the log and correct the cause. Wait until Hermes is idle. Retry recovery with the following commands.
+The worker retries recovery up to eight times if the gateway is unavailable. If automatic recovery fails, check the log and correct the cause. Wait until Hermes is idle. Retry recovery with the following commands.
 
 ```sh
 journalctl --user -u talaria-update.service -n 100

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { type CutoverHost, cutover, RecoveryFailed, RolledBack, recover } from './cutover.ts'
-import { assertIdle } from './gateway.ts'
+import { assertIdle, unchangedGateway } from './gateway.ts'
 import { type Job, read, save } from './jobs.ts'
 import { compatible, latest, newer, pluginDigest, stage } from './release.ts'
 
@@ -14,7 +14,7 @@ function systemctl(...args: string[]) {
   }).trim()
 }
 
-async function health(version: string, previous?: string) {
+async function health(version: string, digest: string, previous?: string) {
   const response = await fetch('http://127.0.0.1:7720/api/health', {
     signal: AbortSignal.timeout(1000),
     redirect: 'error',
@@ -24,6 +24,7 @@ async function health(version: string, previous?: string) {
   if (
     h?.ok &&
     h.version === version &&
+    h.pluginSha256 === digest &&
     typeof h.gateway === 'string' &&
     h.gateway &&
     h.gateway !== previous &&
@@ -34,12 +35,17 @@ async function health(version: string, previous?: string) {
 }
 
 export function localHost(data: string, home: string) {
+  let identity: unknown
+  const plugin = join(home, 'plugins/platforms/talaria')
   const profile = basename(dirname(home)) === 'profiles' ? [] : ['-p', 'default']
   return {
     data,
-    plugin: join(home, 'plugins/platforms/talaria'),
+    plugin,
     systemctl,
-    idle: () => assertIdle(home, data),
+    async idle(managed = false) {
+      identity = await assertIdle(home, data, managed)
+    },
+    refused: () => unchangedGateway(home, identity).catch(() => false),
     restartGateway() {
       execFileSync(
         process.env.TALARIA_HERMES_BIN || 'hermes',
@@ -52,9 +58,10 @@ export function localHost(data: string, home: string) {
       )
     },
     async connected(version: string, previous?: string) {
+      const digest = pluginDigest(plugin)
       const deadline = Date.now() + 90000
       do {
-        const gateway = await health(version, previous).catch(() => undefined)
+        const gateway = await health(version, digest, previous).catch(() => undefined)
         if (gateway) return gateway
         await delay(500)
       } while (Date.now() < deadline)
@@ -87,6 +94,7 @@ export async function applyUpdate(runtime: ReturnType<typeof localHost>, fetcher
   let original: string | undefined
   const host: CutoverHost = {
     ...runtime,
+    idle: () => runtime.idle(job.restartGateway),
     phase(phase) {
       job.phase = phase
       save(pending, job)
@@ -112,7 +120,7 @@ export async function applyUpdate(runtime: ReturnType<typeof localHost>, fetcher
         await runtime.connected(current)
       } else {
         if (!newer(job.version, current)) throw new Error('Version is no longer newer.')
-        await runtime.idle()
+        await host.idle()
         original = await runtime.connected(current)
         job.phase = 'downloading'
         save(pending, job)
@@ -143,6 +151,15 @@ export async function applyUpdate(runtime: ReturnType<typeof localHost>, fetcher
   } catch (error) {
     console.error('Talaria update failed', error)
     if (error instanceof RecoveryFailed || existsSync(journal)) {
+      if ((job.recoveries ?? 0) < 8 && existsSync(journal)) {
+        job.phase = 'rolling-back'
+        job.recoveries = (job.recoveries ?? 0) + 1
+        job.message = 'Waiting for Hermes before retrying recovery.'
+        save(pending, job)
+        // Restart=on-failure runs the independent worker again, including
+        // when the gateway is slower to boot than the Talaria user service.
+        throw error
+      }
       outcome = 'recovery-failed'
       job.message = 'Recovery needs attention. Check the updater service log on the host.'
     } else if (error instanceof RolledBack) {
@@ -152,13 +169,14 @@ export async function applyUpdate(runtime: ReturnType<typeof localHost>, fetcher
       outcome = 'failed'
       job.message =
         error instanceof Error &&
-        /^(Hermes may be busy|Cannot verify Hermes activity|Resolve pending prompts|Updates require Hermes)/.test(
+        /^(Hermes may be busy|Cannot verify Hermes activity|Resolve pending prompts|Updates require Hermes|Plugin updates require)/.test(
           error.message,
         )
           ? error.message
           : 'Update failed. Check the updater log and retry.'
     }
   }
+  if (outcome === 'rolled-back' && job.recoveries) job.message = 'Recovery completed.'
   job.phase = outcome
   save(pending, job)
   renameSync(pending, join(data, 'update.result'))

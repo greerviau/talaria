@@ -54,6 +54,7 @@ function fixture() {
     data,
     plugin,
     idle: vi.fn(async () => {}),
+    refused: vi.fn(async () => true),
     phase: vi.fn<CutoverHost['phase']>(),
     systemctl: vi.fn((command: string, service: string) => {
       expect(gated()).toBe(true)
@@ -293,3 +294,14 @@ test.each(['stop', 'start', 'checking'])(
     expect(f.gated()).toBe(false)
   },
 )
+
+test('a late restart failure restores the plugin and restarts the changed gateway', async () => {
+  const f = fixture()
+  f.host.refused.mockResolvedValue(false)
+  f.host.restartGateway.mockImplementationOnce(() => {
+    throw new Error('late error')
+  })
+  await expect(f.install()).rejects.toThrow(RolledBack)
+  expect(f.host.restartGateway).toHaveBeenCalledTimes(2)
+  expect(f.module()).toBe('plugin A')
+})

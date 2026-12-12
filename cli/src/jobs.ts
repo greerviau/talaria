@@ -19,6 +19,7 @@ export type Job = {
     | 'rolled-back'
     | 'failed'
     | 'recovery-failed'
+  recoveries?: number
   message?: string
 }
 

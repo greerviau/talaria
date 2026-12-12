@@ -43,6 +43,7 @@ test('idle checks cover other channels and pending prompts, failing closed witho
   await expect(assertIdle(data, data)).rejects.toThrow('busy')
   work = { active_agents: 0, active_work: [] }
   await assertIdle(data, data)
+  await expect(assertIdle(data, data, true)).rejects.toThrow('systemd-managed')
   db.exec(`INSERT INTO conversations(id,agent_id,state,last_activity) VALUES('c','hermes','inbox',0);
     INSERT INTO prompts(chat_id,request_id,kind,text,options) VALUES('c','request','approval','approve','[]')`)
   await expect(assertIdle(data, data)).rejects.toThrow('pending prompts')
@@ -79,6 +80,7 @@ function fixture(change = false) {
     idle: vi.fn(async () => {}),
     connected: vi.fn(async (v: string) => v),
     systemctl: vi.fn(() => ''),
+    refused: async () => true,
     restartGateway: vi.fn(),
   }
   const api = updates(data, plugin, '1.0.0', fetcher)
@@ -132,5 +134,28 @@ test
     )
     if (mode === 'tamper') expect(host.systemctl).not.toHaveBeenCalled()
     if (mode === 'plugin') expect(host.connected).toHaveBeenCalledWith('1.1.0', '1.0.0')
+  },
+)
+
+test.skipIf(!process.versions.node.startsWith('22.'))(
+  'a busy gateway during recovery leaves a durable retry for the next worker',
+  async () => {
+    const { api, host, fetcher } = fixture(true)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => log.mockRestore())
+    await api.check(false)
+    api.install('1.1.0')
+    host.connected.mockImplementation(async (version) => {
+      if (version === '1.1.0') {
+        host.idle.mockRejectedValueOnce(new Error('busy'))
+        throw new Error('new plugin failed')
+      }
+      return version
+    })
+    await expect(applyUpdate(host, fetcher)).rejects.toThrow('recovery failed')
+    expect(api.status().job?.phase).toBe('rolling-back')
+    await applyUpdate(host, fetcher)
+    expect(api.status().job?.phase).toBe('rolled-back')
+    expect(host.restartGateway).toHaveBeenCalledTimes(2)
   },
 )

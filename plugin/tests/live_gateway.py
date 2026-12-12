@@ -85,6 +85,7 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
         assert role in ("gateway", "sender")
         if role == "gateway":
             self.instances.append(UUID(hello.pop("instanceId")))
+            assert len(bytes.fromhex(hello.pop("pluginSha256"))) == 32
         assert hello == {
             "type": "hello",
             "version": 1,

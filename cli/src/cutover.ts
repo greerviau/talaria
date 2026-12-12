@@ -25,6 +25,7 @@ export type CutoverHost = {
   idle: () => Promise<void>
   systemctl: (...args: string[]) => void
   restartGateway: () => void
+  refused?: () => Promise<boolean>
   ready: (version: string) => Promise<void>
   phase: (name: 'installing' | 'checking' | 'rolling-back') => void
 }
@@ -241,7 +242,7 @@ export async function cutover(
       try {
         host.restartGateway()
       } catch (cause) {
-        remove(gateway)
+        if (await host.refused?.()) remove(gateway)
         throw cause
       }
     }

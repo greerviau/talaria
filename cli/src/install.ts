@@ -206,7 +206,7 @@ ExecStart=${nodePath()} "%h/.local/share/talaria/updater/talaria.js" apply-updat
 UMask=0077
 TimeoutStartSec=20min
 Restart=on-failure
-RestartSec=5
+RestartSec=20
 `
 }
 
@@ -214,7 +214,9 @@ async function apply(installing: boolean, io: typeof output, host: typeof runtim
   const { command, ask, bundle } = host
   const p = paths()
   const previous = read(p.env)
-  if (['cutover.json', 'update.pending'].some((file) => existsSync(join(p.data, file))))
+  const updating = () =>
+    ['cutover.json', 'update.pending'].some((file) => existsSync(join(p.data, file)))
+  if (updating())
     throw new Error(
       'Finish the active update or recover it with systemctl --user start talaria-update.service',
     )
@@ -269,15 +271,25 @@ async function apply(installing: boolean, io: typeof output, host: typeof runtim
       command('loginctl', 'enable-linger')
       changes.undo.push(() => command('loginctl', 'disable-linger'))
     }
+    if (watched) {
+      systemctl('disable', '--now', watcher)
+      changes.undo.push(() => systemctl('enable', '--now', watcher))
+      const state = systemctl('show', '--property=ActiveState', '--value', worker)
+      if (!['inactive', 'failed'].includes(state) || updating())
+        throw new Error('Finish the active update first')
+    }
     changes.undo.push(() => {
       systemctl('daemon-reload')
-      if (watched) systemctl('enable', '--now', watcher)
       if (installed) {
         systemctl(state.includes('UnitFileState=enabled') ? 'enable' : 'disable', service)
         systemctl(state.includes('ActiveState=active') ? 'restart' : 'stop', service)
       }
     })
-    if (watched) systemctl('disable', '--now', watcher)
+    if (watched && installed) {
+      // A request can arrive between disabling the watcher and stopping the server.
+      systemctl('stop', service)
+      if (updating()) throw new Error('Finish the active update first')
+    }
     if (!installing && installed) systemctl('disable', '--now', service)
     if (installing) {
       changes.replace(p.app, (stage) => {

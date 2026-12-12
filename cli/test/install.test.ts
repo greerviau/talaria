@@ -29,6 +29,7 @@ const gateway = ['hermes', '-p', 'default', 'gateway', 'restart', '--detach']
 
 function command(...args: string[]): string {
   if (args[0] === 'loginctl') return 'no'
+  if (args.includes('--property=ActiveState')) return 'inactive'
   if (args.includes('--property=MainPID')) return '123'
   if (args.includes('show')) return 'ActiveState=active\nUnitFileState=enabled'
   if (args[0] !== 'systemctl' && args[0] !== 'hermes') throw new Error('Unexpected command')
@@ -428,6 +429,19 @@ test('a public key provisions an independent worker and path unit, retained trus
   const pending = join(data, 'update.pending')
   writeFileSync(pending, '{}')
   await expect(uninstall(io, host)).rejects.toThrow('active update')
+  rmSync(pending)
+  host.ask.mockImplementationOnce(() => {
+    writeFileSync(pending, '{}')
+    return ''
+  })
+  await expect(uninstall(io, host)).rejects.toThrow('active update')
+  expect(host.command).toHaveBeenLastCalledWith(
+    'systemctl',
+    '--user',
+    'enable',
+    '--now',
+    'talaria-update.path',
+  )
   rmSync(pending)
   await uninstall(io, host)
   for (const file of [watcher, worker, join(data, 'updater')]) expect(existsSync(file)).toBe(false)

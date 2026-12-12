@@ -33,7 +33,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const paused = options.paused ?? (() => false)
   const plugin = mountPlugin(core, options.secret, paused)
   app.get('/api/health', (c) =>
-    c.json({ ok: true, pid: process.pid, version: options.version, gateway: plugin.gateway() }),
+    c.json({
+      ok: true,
+      pid: process.pid,
+      version: options.version,
+      gateway: plugin.gateway(),
+      pluginSha256: plugin.gateway() ? plugin.digest() : undefined,
+    }),
   )
   app.use('/api/*', async (c, next) => {
     if (paused() && !(c.req.method === 'GET' && c.req.path === '/api/updates'))

@@ -28,6 +28,10 @@ export const hello = z.strictObject({
   name: required.max(256),
   role: z.enum(['gateway', 'sender']),
   instanceId: identifier.optional(),
+  pluginSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 })
 
 const target = { id: identifier, chatId: identifier }

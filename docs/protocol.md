@@ -30,6 +30,10 @@ handshake and resend unacknowledged work in order with its original IDs.
 Receivers deduplicate retries. The transport ID is independent of the message
 ID used for edits and the request ID used for prompts.
 
+The installed gateway includes `pluginSha256` in hello. It sends the
+release digest of the plugin files at import time, including on reconnect.
+This lets the updater verify which code the gateway loaded.
+
 A gateway with durable replay includes an `instanceId` in hello. It persists
 a `restart` event with that ID once per process, after any events left by its
 predecessor and before new work. The server holds commands until it has
