@@ -38,3 +38,11 @@ jobs:
           uv sync --locked --python 3.14
       - name: Run the live gateway with a local model stub
         run: PYTHONPATH=plugin "$RUNNER_TEMP/hermes/.venv/bin/python" -m unittest discover -v -s plugin/tests -p 'live*.py'
+      - name: Keep the disposable gateway logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-logs
+          path: ${{ runner.temp }}/talaria-*.log
+          retention-days: 3
+          if-no-files-found: ignore

@@ -50,6 +50,9 @@ class Model(BaseHTTPRequestHandler):
         delay = 0.025
         call = None
         if not request.get("tools") and "title" in json.dumps(request).lower():
+            if not self.server.title_ready.is_set():
+                self.server.title_ready.wait(30)
+                time.sleep(1)
             output = '{"title": "Local test"}'
         elif messages[-1]["role"] == "tool":
             output = "Tool result: " + text(messages[-1])[:300]
@@ -111,6 +114,8 @@ def profile(home, url, secret, timeout=30):
     )
     with ThreadingHTTPServer(("127.0.0.1", 0), Model) as model:
         model.requests = []
+        model.title_ready = threading.Event()
+        model.title_ready.set()
         model.report = Path(home) / "report.txt"
         model.report.write_text("attachment data")
         config = {
@@ -154,5 +159,6 @@ def profile(home, url, secret, timeout=30):
         try:
             yield env, model
         finally:
+            model.title_ready.set()
             model.shutdown()
             thread.join()

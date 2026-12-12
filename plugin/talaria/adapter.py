@@ -54,6 +54,7 @@ class TalariaAdapter(BasePlatformAdapter):
         self.link = _link(config, self._dispatch)
         self.deliveries = {}
         self.threads = {}
+        self.title_tasks = {}
 
     def set_session_store(self, session_store):
         super().set_session_store(session_store)
@@ -66,11 +67,15 @@ class TalariaAdapter(BasePlatformAdapter):
                     self.threads[origin.thread_id] = origin.chat_id
 
     async def connect(self, *, is_reconnect=False):
-        self.link.start()
+        await self.link.start()
         self._mark_connected()
         return True
 
     async def disconnect(self):
+        tasks = list(self.title_tasks.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         await self.link.close()
         self._mark_disconnected()
 
@@ -78,8 +83,8 @@ class TalariaAdapter(BasePlatformAdapter):
         return {"name": chat_id, "type": "dm", "chat_id": chat_id}
 
     async def create_handoff_thread(self, parent_chat_id, name):
-        receipt = await self.link.emit("open", title=name)
-        thread = receipt["chatId"]
+        thread = str(uuid4())
+        await self.link.emit("open", title=name, newChatId=thread, wait=False)
         self.threads[thread] = parent_chat_id
         return thread
 
@@ -131,20 +136,34 @@ class TalariaAdapter(BasePlatformAdapter):
         store = self._session_store
         if store and store._db:
             session = store.peek_session_id(self._event_session_key(event))
-            if session:
+            if session and store._db.get_session_title_source(session) in (
+                "llm",
+                "user",
+            ):
                 return store._db.get_session_title(session)
 
     async def on_processing_complete(self, event, outcome):
         chat = event.source.thread_id or event.source.chat_id
         result = "stopped" if outcome == ProcessingOutcome.CANCELLED else outcome.value
         await self.link.emit("complete", chatId=chat, outcome=result)
+        if previous := self.title_tasks.get(chat):
+            previous.cancel()
+        self.title_tasks[chat] = asyncio.create_task(self._publish_title(chat, event))
+
+    async def _publish_title(self, chat, event):
+        # Hermes writes a derived placeholder before the model upgrades it.
+        # Keep that wait off the turn's completion path.
         try:
-            title = await asyncio.to_thread(self._title, event)
-        except (AttributeError, sqlite3.Error) as exc:
+            for delay in (0, 0.5, 1, 2, 4, 8):
+                await asyncio.sleep(delay)
+                if title := await asyncio.to_thread(self._title, event):
+                    await self.link.emit("title", chatId=chat, title=title, wait=False)
+                    return
+        except (AttributeError, sqlite3.Error, Rejected) as exc:
             log.debug("Hermes session title unavailable (%s)", type(exc).__name__)
-            return
-        if title:
-            await self.link.emit("title", chatId=chat, title=title)
+        finally:
+            if self.title_tasks.get(chat) is asyncio.current_task():
+                del self.title_tasks[chat]
 
     async def send(self, chat_id, content, reply_to=None, metadata=None):
         execution = _execution_id() if (metadata or {}).get("job_id") else None
@@ -157,23 +176,27 @@ class TalariaAdapter(BasePlatformAdapter):
         key = (execution, target)
         previous = self.deliveries.get(key) if execution else None
         mid = uuid4().hex
+        queued = bool(home or execution or metadata.get("job_id"))
         fields = {
             "messageId": mid,
             "text": text,
-            "interim": bool(metadata.get("_interim_send")),
-            "proactive": not previous
-            and bool(home or execution or metadata.get("job_id")),
+            "interim": not home and bool(metadata.get("_interim_send")),
+            "proactive": not previous and queued,
         }
-        if previous or not home:
+        if home and not previous:
+            target = str(uuid4())
+            fields["newChatId"] = target
+        else:
             fields["chatId"] = previous or target
         try:
             if paths:
                 fields["files"] = await asyncio.to_thread(encode_files, paths)
-            receipt = await self.link.emit("message", **fields)
+            # Hermes times out cron sends even if the server is offline.
+            await self.link.emit("message", wait=not queued, **fields)
         except (OSError, Rejected) as exc:
             return SendResult(success=False, error=str(exc))
         if execution and not previous:
-            self.deliveries[key] = receipt["chatId"] if home else target
+            self.deliveries[key] = target
             if len(self.deliveries) > 256:
                 self.deliveries.pop(next(iter(self.deliveries)))
         return SendResult(success=True, message_id=mid)
@@ -239,13 +262,15 @@ async def standalone(
     fields = {"messageId": mid, "text": message, "proactive": True}
     if thread_id or chat_id != _home(pconfig):
         fields["chatId"] = thread_id or chat_id
+    else:
+        fields["newChatId"] = str(uuid4())
     try:
         link = _link(pconfig)
         if media_files:
             fields["files"] = await asyncio.to_thread(
                 encode_files, [(p, None) for p, _ in media_files]
             )
-        link.start()
+        await link.start()
         try:
             await asyncio.wait_for(link.emit("message", **fields), 30)
         finally:

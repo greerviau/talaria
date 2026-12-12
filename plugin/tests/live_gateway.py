@@ -1,11 +1,12 @@
 import asyncio
 import json
+import os
 import secrets
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from gateway_fixture import profile, text
 from websockets.asyncio.server import serve
@@ -18,10 +19,12 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.secret = secrets.token_hex(24)
         self.events = []
+        self.instances = []
         self.created = {}
         self.changed = asyncio.Event()
         self.ready = asyncio.Event()
         self.drop = None
+        self.hold = None
         self.peer = await serve(self.receive, "127.0.0.1", 0)
         self.addAsyncCleanup(self.close_peer)
         port = self.peer.sockets[0].getsockname()[1]
@@ -33,7 +36,13 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
         )
         if self.jobs:
             await self.seed_jobs()
-        self.log = self.enterContext((self.home / "gateway.log").open("w"))
+        # Leave only the subprocess log for CI to upload on failure.
+        log_dir = Path(os.environ.get("RUNNER_TEMP") or self.home)
+        self.log = self.enterContext((log_dir / f"talaria-{self.id()}.log").open("w"))
+        await self.start_gateway()
+
+    async def start_gateway(self):
+        self.ready.clear()
         self.gateway = await asyncio.create_subprocess_exec(
             "hermes",
             "gateway",
@@ -65,11 +74,7 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
                 await self.gateway.wait()
 
     def diagnostics(self):
-        return (
-            str(self.events[-8:])
-            + "\n"
-            + (self.home / "gateway.log").read_text()[-4000:]
-        )
+        return str(self.events[-8:]) + "\n" + Path(self.log.name).read_text()[-4000:]
 
     async def receive(self, socket):
         assert socket.request.path == "/api/plugin"
@@ -78,6 +83,8 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
         hello = json.loads(await socket.recv())
         role = hello["role"]
         assert role in ("gateway", "sender")
+        if role == "gateway":
+            self.instances.append(UUID(hello.pop("instanceId")))
         assert hello == {
             "type": "hello",
             "version": 1,
@@ -96,6 +103,19 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
                 self.changed.set()
                 if event["type"] in ("ack", "error"):
                     continue
+                if event["type"] == self.hold:
+                    if role == "sender":
+                        await socket.send(
+                            json.dumps(
+                                {
+                                    "type": "error",
+                                    "id": event["id"],
+                                    "code": "rejected",
+                                    "message": "Standalone rejected",
+                                }
+                            )
+                        )
+                    continue
                 if event["type"] == self.drop:
                     self.drop = None
                     self.ready.clear()
@@ -103,7 +123,11 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
                     continue
                 ack = {"type": "ack", "id": event["id"]}
                 if event["type"] in ("open", "message") and "chatId" not in event:
-                    ack["chatId"] = self.created.setdefault(event["id"], uuid4().hex)
+                    chat = event["newChatId"]
+                    assert str(UUID(chat)) == chat
+                    ack["chatId"] = self.created.setdefault(event["id"], chat)
+                else:
+                    assert "newChatId" not in event
                 await socket.send(json.dumps(ack))
         except ConnectionClosed:
             pass
@@ -184,6 +208,7 @@ class GatewayTests(GatewayCase):
 
     async def test_gateway(self):
         self.drop = "edit"
+        self.model.title_ready.clear()
         first = "A long enough message to force several streamed edits for the first session."
         key = await self.command("inbound", "one", text=first)
         await self.wait("start", "one")
@@ -193,7 +218,12 @@ class GatewayTests(GatewayCase):
         self.assertEqual(self.events.count(edit), 2, self.events)
         self.assertEqual(message["messageId"], edit["messageId"])
         await self.wait("edit", "one", contains=first)
-        await self.wait("title", "one")
+        self.model.title_ready.set()
+        title = await self.wait("title", "one")
+        self.assertEqual(title["title"], "Local test")
+        self.assertGreaterEqual(len(self.instances), 2)
+        self.assertEqual(len(set(self.instances)), 1)
+        self.assertEqual(sum(e["type"] == "restart" for e in self.events), 1)
         await self.command("inbound", "one", key=key, text=first)
         await self.command("inbound", "two", text="REPORT_FILE")
         await self.wait("complete", "two")

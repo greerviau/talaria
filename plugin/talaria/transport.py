@@ -1,9 +1,11 @@
-"""A gateway keeps its unacknowledged events across socket replacements."""
+"""A gateway keeps its unacknowledged events across reconnects and process exits."""
 
 import asyncio
 import json
 import logging
 import random
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -11,6 +13,7 @@ from uuid import uuid4
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, WebSocketException
 
+from .outbox import INSTANCE_ID, Outbox
 from .protocol import MAX_FRAME, VERSION
 
 log = logging.getLogger(__name__)
@@ -30,51 +33,86 @@ class Link:
         self.url = url
         self.secret = secret
         self.dispatch = dispatch
-        self.pending = {}
+        self.waiters = {}
+        self.inflight = None
+        self.received = asyncio.Event()
         self.wake = asyncio.Event()
         self.commands = asyncio.Queue()
         self.receipts = {}
         self.tasks = []
 
-    def start(self):
+    def _storage(self, operation, *args):
+        # Serialize SQLite work off the gateway loop, including large file frames.
+        return asyncio.get_running_loop().run_in_executor(self.worker, operation, *args)
+
+    async def start(self):
+        if self.tasks:
+            return
+        home = None
+        if self.dispatch:
+            from hermes_constants import get_hermes_home
+
+            home = get_hermes_home()
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        try:
+            self.outbox = await self._storage(Outbox, home)
+        except BaseException:
+            self.worker.shutdown(wait=False)
+            raise
         self.tasks.append(asyncio.create_task(self._run()))
         if self.dispatch:
             self.tasks.append(asyncio.create_task(self._dispatch()))
 
     async def close(self):
+        if not self.tasks:
+            return
         for task in self.tasks:
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
-        for _, future in self.pending.values():
+        for future in self.waiters.values():
             future.cancel()
-        self.pending.clear()
+        self.waiters.clear()
+        await self._storage(self.outbox.close)
+        self.worker.shutdown(wait=False)
         self.tasks.clear()
 
-    async def emit(self, event_type, **fields):
+    async def emit(self, event_type, *, wait=True, **fields):
         key = uuid4().hex
         frame = json.dumps(
             {"type": event_type, "id": key, **fields}, ensure_ascii=False
         )
         if len(frame.encode()) > MAX_FRAME:
             raise Rejected("Message exceeds Talaria's frame limit")
-        future = asyncio.get_running_loop().create_future()
-        self.pending[key] = (frame, future)
-        self.wake.set()
-        # Hermes can cancel a send while disconnected. Finish delivering its event.
-        response = await asyncio.shield(future)
+        if wait:
+            future = self.waiters[key] = asyncio.get_running_loop().create_future()
+        try:
+            committed = self._storage(self.outbox.append, key, frame)
+            committed.add_done_callback(lambda _: self.wake.set())
+            await asyncio.shield(committed)
+            if not wait:
+                return
+            response = await future
+        except sqlite3.Error as exc:
+            raise Rejected("Cannot queue Talaria event") from exc
+        finally:
+            # Cancellation only stops the caller waiting for the receipt.
+            self.waiters.pop(key, None)
         if response["type"] == "error":
             raise Rejected(response["message"])
         return response
 
     async def _write(self, socket):
         while True:
-            if not self.pending:
-                self.wake.clear()
+            self.wake.clear()
+            pending = await self._storage(self.outbox.first)
+            if not pending:
                 await self.wake.wait()
-            frame, future = next(iter(self.pending.values()))
+                continue
+            self.inflight, frame = pending
+            self.received.clear()
             await socket.send(frame)
             try:
-                await asyncio.wait_for(asyncio.shield(future), 30)
+                await asyncio.wait_for(self.received.wait(), 30)
             except TimeoutError:
                 await socket.close()
                 return
@@ -84,8 +122,18 @@ class Link:
             event = json.loads(frame)
             key = event["id"]
             if event["type"] in ("ack", "error"):
-                if pending := self.pending.pop(key, None):
-                    pending[1].set_result(event)
+                if key != self.inflight:
+                    continue
+                self.inflight = None
+                future = self.waiters.get(key)
+                if future and not future.done():
+                    future.set_result(event)
+                elif event["type"] == "error":
+                    log.warning(
+                        "Talaria rejected queued event %s (%s)", key, event.get("code")
+                    )
+                await asyncio.shield(self._storage(self.outbox.remove, key))
+                self.received.set()
             elif self.dispatch:
                 self.commands.put_nowait((socket, event))
 
@@ -132,29 +180,38 @@ class Link:
                     close_timeout=2,
                     compression=None,
                 ) as socket:
-                    await socket.send(
-                        json.dumps(
-                            {
-                                "type": "hello",
-                                "version": VERSION,
-                                "agent": "hermes",
-                                "name": "Hermes",
-                                "role": "gateway" if self.dispatch else "sender",
-                            }
-                        )
-                    )
+                    hello = {
+                        "type": "hello",
+                        "version": VERSION,
+                        "agent": "hermes",
+                        "name": "Hermes",
+                        "role": "gateway" if self.dispatch else "sender",
+                    }
+                    if self.dispatch:
+                        hello["instanceId"] = INSTANCE_ID
+                    await socket.send(json.dumps(hello))
                     ready = json.loads(await asyncio.wait_for(socket.recv(), 10))
                     if ready.get("type") != "ready" or ready.get("version") != VERSION:
                         raise ValueError("Incompatible Talaria server")
                     delay = 0.25
-                    writer = asyncio.create_task(self._write(socket))
+                    tasks = [
+                        asyncio.create_task(self._write(socket)),
+                        asyncio.create_task(self._read(socket)),
+                    ]
                     try:
-                        await self._read(socket)
+                        done, _ = await asyncio.wait(
+                            tasks, return_when=asyncio.FIRST_COMPLETED
+                        )
+                        for task in done:
+                            task.result()
                     finally:
-                        writer.cancel()
-                        await asyncio.gather(writer, return_exceptions=True)
+                        for task in tasks:
+                            task.cancel()
+                        await asyncio.gather(*tasks, return_exceptions=True)
+                        self.inflight = None
             except (
                 OSError,
+                sqlite3.Error,
                 WebSocketException,
                 TimeoutError,
                 ValueError,
