@@ -40,3 +40,17 @@ PYTHONPATH=plugin python3 -m unittest discover -s plugin/tests
 ## License
 
 [MIT](LICENSE). The mockups use Inter, under the SIL Open Font License in [design/source/Inter-LICENSE](design/source/Inter-LICENSE).
+
+## Gateway tests
+
+Clone [Hermes v0.23.2](https://github.com/NousResearch/hermes-agent/tree/v0.23.2)
+into a scratch directory. Set `HERMES_SRC` to that directory and run the
+following from the Talaria root.
+
+```sh
+(cd "$HERMES_SRC" && uv sync --locked --python 3.14)
+PYTHONPATH=plugin "$HERMES_SRC/.venv/bin/python" -m unittest discover -v -s plugin/tests -p 'live*.py'
+```
+
+The tests start a gateway in a temporary home. A local model stub answers the
+requests. The tests need no account or API key.
