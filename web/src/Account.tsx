@@ -26,7 +26,12 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
           setBusy(true)
           const form = new FormData(event.currentTarget)
           try {
-            const session = await post<Session>('/login', Object.fromEntries(form))
+            const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined)
+            const subscription = await worker?.pushManager?.getSubscription().catch(() => null)
+            const session = await post<Session>('/login', {
+              ...Object.fromEntries(form),
+              pushEndpoint: subscription?.endpoint,
+            })
             await changeDevice(session)
             onLogin(session)
           } catch (error) {
