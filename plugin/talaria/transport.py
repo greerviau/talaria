@@ -1,12 +1,15 @@
 """A gateway keeps its unacknowledged events across reconnects and process exits."""
 
 import asyncio
+import base64
+import hashlib
 import json
 import logging
 import random
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -17,6 +20,29 @@ from .outbox import INSTANCE_ID, Outbox
 from .protocol import MAX_FRAME, VERSION
 
 log = logging.getLogger(__name__)
+
+
+def _digest(directory):
+    # Use the same ordered file pairs as the release signer.
+    def files(folder):
+        for path in sorted(folder.iterdir()):
+            if path.name == "__pycache__" or path.suffix == ".pyc":
+                continue
+            if path.is_symlink():
+                raise ValueError("Linked plugin files are unsupported")
+            if path.is_dir():
+                yield from files(path)
+            else:
+                name = "plugin/talaria/" + path.relative_to(directory).as_posix()
+                yield [name, base64.b64encode(path.read_bytes()).decode("ascii")]
+
+    encoded = json.dumps(list(files(directory)), separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+# Sample once at import. Reconnecting after a file swap must report the
+# implementation still running in this process.
+PLUGIN_DIGEST = _digest(Path(__file__).parent)
 
 
 class Rejected(Exception):
@@ -199,6 +225,7 @@ class Link:
                     }
                     if self.dispatch:
                         hello["instanceId"] = INSTANCE_ID
+                        hello["pluginSha256"] = PLUGIN_DIGEST
                     await socket.send(json.dumps(hello))
                     ready = json.loads(await asyncio.wait_for(socket.recv(), 10))
                     if ready.get("type") != "ready" or ready.get("version") != VERSION:

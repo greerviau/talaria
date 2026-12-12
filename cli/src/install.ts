@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createPublicKey, randomBytes } from 'node:crypto'
 import {
   cpSync,
   existsSync,
@@ -18,6 +18,10 @@ import { parseEnv } from 'node:util'
 import { hashPassword, passwordCheck } from '../../server/src/auth.ts'
 import { pluginConfig, pluginEnv } from './install-hermes.ts'
 
+import { version } from './version.ts'
+
+const watcher = 'talaria-update.path'
+const worker = 'talaria-update.service'
 const service = 'talaria.service'
 const serve = 'tailscale serve --bg --https=443 http://127.0.0.1:7720'
 const output = {
@@ -36,6 +40,11 @@ function paths() {
   const data = join(home, '.local/share/talaria')
   return {
     hermes,
+    data,
+    key: join(data, 'release.pub'),
+    updater: join(data, 'updater'),
+    watcher: join(config, 'systemd/user', watcher),
+    worker: join(config, 'systemd/user', worker),
     config: join(hermes, 'config.yaml'),
     dotenv: join(hermes, '.env'),
     plugin: join(hermes, 'plugins/platforms/talaria'),
@@ -155,15 +164,18 @@ class Changes {
   }
 }
 
+function nodePath() {
+  return JSON.stringify(process.execPath.replaceAll('%', '%%').replaceAll('$', () => '$$'))
+}
+
 function unit() {
-  const node = JSON.stringify(process.execPath.replaceAll('%', '%%').replaceAll('$', () => '$$'))
   return `[Unit]
 Description=Talaria
 
 [Service]
 Type=exec
 EnvironmentFile=%h/.local/share/talaria/server.env
-ExecStart=${node} "%h/.local/share/talaria/app/talaria.js" serve
+ExecStart=${nodePath()} "%h/.local/share/talaria/app/talaria.js" serve
 UMask=0077
 Restart=on-failure
 RestartSec=3
@@ -173,10 +185,51 @@ WantedBy=default.target
 `
 }
 
+const pathUnit = `[Unit]
+Description=Watch for confirmed Talaria updates
+
+[Path]
+PathExists=%h/.local/share/talaria/update.pending
+
+[Install]
+WantedBy=default.target
+`
+
+function workerUnit() {
+  return `[Unit]
+Description=Apply a confirmed Talaria update
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.local/share/talaria/updater/env
+ExecStart=${nodePath()} "%h/.local/share/talaria/updater/talaria.js" apply-update
+UMask=0077
+TimeoutStartSec=20min
+Restart=on-failure
+RestartSec=20
+`
+}
+
 async function apply(installing: boolean, io: typeof output, host: typeof runtime) {
   const { command, ask, bundle } = host
   const p = paths()
   const previous = read(p.env)
+  const updating = () =>
+    ['cutover.json', 'update.pending'].some((file) => existsSync(join(p.data, file)))
+  if (updating())
+    throw new Error(
+      'Finish the active update or recover it with systemctl --user start talaria-update.service',
+    )
+  const watched = existsSync(p.watcher)
+  const key = installing && (read(join(bundle, 'release.pub')) || read(p.key))
+  if (
+    key &&
+    (!key.startsWith('-----BEGIN PUBLIC KEY-----') ||
+      createPublicKey(key).asymmetricKeyType !== 'ed25519')
+  )
+    throw new Error('Expected an Ed25519 release public key')
+  const hermesBin = key ? command('which', 'hermes') : ''
+  if (key && !hermesBin?.startsWith('/')) throw new Error('Cannot locate Hermes')
   const database = [p.db, `${p.db}-wal`, `${p.db}-shm`]
   const installed = existsSync(p.unit)
   if (!previous && [p.app, p.unit, p.plugin, ...database].some((path) => existsSync(path))) {
@@ -218,6 +271,13 @@ async function apply(installing: boolean, io: typeof output, host: typeof runtim
       command('loginctl', 'enable-linger')
       changes.undo.push(() => command('loginctl', 'disable-linger'))
     }
+    if (watched) {
+      systemctl('disable', '--now', watcher)
+      changes.undo.push(() => systemctl('enable', '--now', watcher))
+      const state = systemctl('show', '--property=ActiveState', '--value', worker)
+      if (!['inactive', 'failed'].includes(state) || updating())
+        throw new Error('Finish the active update first')
+    }
     changes.undo.push(() => {
       systemctl('daemon-reload')
       if (installed) {
@@ -225,10 +285,16 @@ async function apply(installing: boolean, io: typeof output, host: typeof runtim
         systemctl(state.includes('ActiveState=active') ? 'restart' : 'stop', service)
       }
     })
+    if (watched && installed) {
+      // A request can arrive between disabling the watcher and stopping the server.
+      systemctl('stop', service)
+      if (updating()) throw new Error('Finish the active update first')
+    }
     if (!installing && installed) systemctl('disable', '--now', service)
     if (installing) {
       changes.replace(p.app, (stage) => {
         mkdirSync(stage)
+        writeFileSync(join(stage, 'version'), `${version}\n`)
         writeFileSync(join(stage, 'package.json'), '{"type":"module"}\n')
         cpSync(join(bundle, 'talaria.js'), join(stage, 'talaria.js'))
         cpSync(join(bundle, 'web'), join(stage, 'web'), { recursive: true })
@@ -247,8 +313,35 @@ TALARIA_PORT=7720
 `,
       )
       changes.file(p.unit, unit())
+      if (key) {
+        changes.file(p.key, key)
+        changes.file(p.watcher, pathUnit)
+        changes.file(p.worker, workerUnit())
+        changes.replace(p.updater, (stage) => {
+          mkdirSync(stage, { mode: 0o700 })
+          writeFileSync(join(stage, 'package.json'), '{"type":"module"}')
+          cpSync(join(bundle, 'talaria.js'), join(stage, 'talaria.js'))
+          writeFileSync(
+            join(stage, 'env'),
+            `TALARIA_DB=${JSON.stringify(p.db)}
+TALARIA_HERMES_HOME=${JSON.stringify(p.hermes)}
+TALARIA_HERMES_BIN=${JSON.stringify(hermesBin)}
+`,
+            { mode: 0o600 },
+          )
+        })
+      }
     } else {
-      for (const path of [p.app, p.plugin, p.unit]) changes.replace(path)
+      for (const path of [
+        p.app,
+        p.plugin,
+        p.unit,
+        p.updater,
+        p.watcher,
+        p.worker,
+        join(p.data, 'staging'),
+      ])
+        changes.replace(path)
       if (purge) {
         const directory = join(p.hermes, 'talaria')
         if (lstatSync(directory, { throwIfNoEntry: false })?.isSymbolicLink())
@@ -256,6 +349,9 @@ TALARIA_PORT=7720
         const outbox = join(directory, 'outbox.db')
         for (const path of [
           p.env,
+          p.key,
+          join(p.data, 'update.result'),
+          join(p.data, 'releases.json'),
           ...database,
           outbox,
           `${outbox}-journal`,
@@ -277,6 +373,10 @@ TALARIA_PORT=7720
       systemctl('enable', service)
       systemctl('restart', service)
       await waitForService(systemctl, host)
+      if (key) {
+        changes.undo.push(() => systemctl('disable', '--now', watcher))
+        systemctl('enable', '--now', watcher)
+      }
       restartGateway()
     }
   } catch (error) {

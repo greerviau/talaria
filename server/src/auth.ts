@@ -83,7 +83,7 @@ export function createDevice(db: DatabaseSync, name: string) {
   return { device: { id, name }, token }
 }
 
-export function session(db: DatabaseSync, headers: IncomingHttpHeaders) {
+export function session(db: DatabaseSync, headers: IncomingHttpHeaders, touch = true) {
   const name = cookieName(headers)
   const token = parse(headers.cookie ?? '', name)[name]
   if (!token) return
@@ -92,7 +92,7 @@ export function session(db: DatabaseSync, headers: IncomingHttpHeaders) {
     .get(digest(token))
   if (!device) return
   const now = Date.now()
-  if (now - Number(device.last_seen) >= 60_000) {
+  if (touch && now - Number(device.last_seen) >= 60_000) {
     db.prepare('UPDATE devices SET last_seen=? WHERE id=?').run(now, String(device.id))
   }
   return { id: String(device.id), name: String(device.name), token }
