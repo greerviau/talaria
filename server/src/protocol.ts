@@ -27,16 +27,24 @@ export const hello = z.strictObject({
   agent: identifier,
   name: required.max(256),
   role: z.enum(['gateway', 'sender']),
+  instanceId: identifier.optional(),
 })
 
 const target = { id: identifier, chatId: identifier }
 export const frame = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ack'), id: identifier, chatId: identifier.optional() }),
   z.strictObject({ type: z.literal('error'), id: identifier, code: required, message: required }),
-  z.strictObject({ type: z.literal('open'), id: identifier, title: required.optional() }),
+  z.strictObject({ type: z.literal('restart'), id: identifier }),
+  z.strictObject({
+    type: z.literal('open'),
+    id: identifier,
+    newChatId: z.uuid().optional(),
+    title: required.optional(),
+  }),
   z.strictObject({
     type: z.literal('message'),
     ...sendInput.shape,
+    newChatId: z.uuid().optional(),
     messageId: identifier,
     interim: z.boolean().optional(),
     proactive: z.boolean().optional(),
@@ -66,7 +74,7 @@ export const frame = z.discriminatedUnion('type', [
     ),
   z.strictObject({ type: z.literal('expire'), ...target, requestId: identifier }),
 ])
-export type Event = Exclude<z.infer<typeof frame>, { type: 'ack' | 'error' }>
+export type Event = Exclude<z.infer<typeof frame>, { type: 'ack' | 'error' | 'restart' }>
 
 export function fail(status: number, message: string): never {
   throw Object.assign(new Error(message), { status })

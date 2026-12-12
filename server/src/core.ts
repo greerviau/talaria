@@ -424,12 +424,45 @@ export class Core {
     )
   }
 
+  started(agent: string, instance: string) {
+    return Boolean(this.receipt(`restart:${agent}`, instance))
+  }
+
+  restart(agent: string, instance: string) {
+    if (this.started(agent, instance)) return
+    // Finish replay first. An unacknowledged inbound command still has a chance to run.
+    const interrupted = this.all(
+      `SELECT id FROM conversations c WHERE agent_id=?
+      AND (active=1 OR EXISTS (SELECT 1 FROM pending WHERE chat_id=c.id))
+      AND NOT EXISTS (SELECT 1 FROM commands WHERE chat_id=c.id AND json_extract(payload,'$.type')='inbound')`,
+      agent,
+    )
+    for (const row of interrupted) {
+      const chatId = String(row.id)
+      this.write(chatId, () => {
+        this.expireAll(chatId)
+        this.run('UPDATE conversations SET active=0 WHERE id=?', chatId)
+        this.append(chatId, 'system', 'The gateway restarted before this turn finished.')
+        this.state(chatId, 'inbox', 'failure')
+      })
+    }
+    this.run(
+      'INSERT INTO receipts(source,id,chat_id) VALUES (?,?,?)',
+      `restart:${agent}`,
+      instance,
+      instance,
+    )
+  }
+
   receive(agent: string, event: Event) {
     const source = `plugin:${agent}`
     const prior = this.receipt(source, event.id)
     if (prior) return prior
     const target = event.type === 'open' ? undefined : event.chatId
-    const chatId = target ?? randomUUID()
+    const reserved = event.type === 'open' || event.type === 'message' ? event.newChatId : undefined
+    if (reserved && target) fail(400, 'Cannot reserve an existing chat')
+    if (reserved && this.chat(reserved)) fail(409, 'Conversation already exists')
+    const chatId = target ?? reserved ?? randomUUID()
     if (target && this.chat(target)?.agent_id !== agent) fail(404, 'Unknown conversation')
     this.write(chatId, () => {
       this.apply(chatId, agent, event)

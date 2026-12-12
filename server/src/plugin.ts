@@ -19,12 +19,14 @@ export function mountPlugin(core: Core, secret?: string) {
   function connect(ws: WebSocket) {
     let agent: string | undefined
     let inFlight: string | undefined
+    let recovering: string | undefined
     let alive = true
     const handshake = setTimeout(() => ws.terminate(), 10_000)
     let unsubscribe: (() => void) | undefined
 
     function deliver() {
-      if (!agent || gateways.get(agent) !== ws || ws.readyState !== WebSocket.OPEN) return
+      if (recovering || !agent || gateways.get(agent) !== ws || ws.readyState !== WebSocket.OPEN)
+        return
       if (inFlight && core.db.prepare('SELECT 1 FROM commands WHERE id=?').get(inFlight)) return
       const command = core.nextCommand(agent)
       inFlight = command?.id
@@ -69,6 +71,8 @@ export function mountPlugin(core: Core, secret?: string) {
           if (parsed.data.role === 'gateway') {
             gateways.get(agent)?.terminate()
             gateways.set(agent, ws)
+            const instance = parsed.data.instanceId
+            if (instance && !core.started(agent, instance)) recovering = instance
             unsubscribe = core.onChange(deliver)
             deliver()
           }
@@ -89,6 +93,14 @@ export function mountPlugin(core: Core, secret?: string) {
           )
         }
         const event = parsed.data
+        if (event.type === 'restart') {
+          if (gateways.get(agent) !== ws) return ws.close(1008, 'Gateway required')
+          core.restart(agent, event.id)
+          ws.send(JSON.stringify({ type: 'ack', id: event.id }))
+          if (recovering === event.id) recovering = undefined
+          deliver()
+          return
+        }
         if (event.type === 'ack' || event.type === 'error') {
           if (gateways.get(agent) !== ws || inFlight !== event.id) return
           core.settle(agent, event.id, event.type === 'error' ? event.message : undefined)

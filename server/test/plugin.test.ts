@@ -27,7 +27,7 @@ function socket(headers: Record<string, string | undefined> = { authorization })
   return new WebSocket(`ws://127.0.0.1:${server.port}/api/plugin`, { headers })
 }
 
-async function plugin(role = 'gateway', agent = 'hermes') {
+async function plugin(role = 'gateway', agent = 'hermes', instanceId?: string) {
   const ws = socket()
   await once(ws, 'open')
   const messages = on(ws, 'message')
@@ -38,7 +38,7 @@ async function plugin(role = 'gateway', agent = 'hermes') {
   function send(data: object) {
     ws.send(JSON.stringify(data))
   }
-  send({ type: 'hello', version: 1, role, agent, name: 'Hermes' })
+  send({ type: 'hello', version: 1, role, agent, name: 'Hermes', instanceId })
   expect(await next()).toEqual({ type: 'ready', version: 1 })
   async function event(data: object, expected = 'ack', id: string = randomUUID()): Promise<string> {
     send({ ...data, id })
@@ -439,4 +439,50 @@ test('a rejected reply leaves the notice quote for the next queued message', asy
   })
   core.send({ id: 'three', chatId, text: 'Third' })
   expect(await gateway.command('inbound')).not.toHaveProperty('quote')
+})
+
+test('replays completed work before failing interrupted turns and releasing queued input', async () => {
+  const core = await start()
+  const first = await plugin()
+  const { chatId } = core.send({ id: 'a', text: 'interrupted' })
+  await first.command('inbound')
+  const completed = core.send({ id: 'b', text: 'finished offline' }).chatId
+  await first.command('inbound')
+  await first.event({ type: 'start', chatId })
+  first.ws.close()
+  await once(first.ws, 'close')
+  const queued = core.send({ id: 'c', text: 'pending' }).chatId
+  const second = await plugin('gateway', 'hermes', 'next')
+  await second.event({ type: 'complete', chatId: completed, outcome: 'success' })
+  await second.event({ type: 'restart' }, 'ack', 'next')
+  expect((await second.command('inbound')).chatId).toBe(queued)
+  expect(core.detail(chatId)).toMatchObject({ state: 'inbox', reason: 'failure', active: false })
+  expect(core.detail(completed)).toMatchObject({ state: 'inbox', reason: 'reply' })
+  await second.event({ type: 'start', chatId: queued })
+  await second.event({ type: 'restart' }, 'ack', 'next')
+  expect(core.detail(queued)?.state).toBe('working')
+  const same = await plugin('gateway', 'hermes', 'next')
+  core.send({ id: 'd', text: 'after reconnect' })
+  expect((await same.command('inbound')).text).toBe('after reconnect')
+})
+
+test('reserves fresh IDs for offline handoffs and grouped notices', async () => {
+  const core = await start()
+  const gateway = await plugin()
+  const newChatId = randomUUID()
+  const notice = { type: 'message', newChatId, proactive: true, text: 'status', messageId: 'a' }
+  expect(await gateway.event(notice, 'ack', 'one')).toBe(newChatId)
+  expect(await gateway.event(notice, 'ack', 'one')).toBe(newChatId)
+  await gateway.event({
+    type: 'message',
+    chatId: newChatId,
+    messageId: 'b',
+    text: '',
+    files: [file],
+  })
+  expect(core.detail(newChatId)?.messages).toHaveLength(2)
+  await gateway.event({ type: 'open', newChatId }, 'error')
+  await gateway.event({ ...notice, chatId: newChatId }, 'error')
+  const thread = randomUUID()
+  expect(await gateway.event({ type: 'open', newChatId: thread })).toBe(thread)
 })
