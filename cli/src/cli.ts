@@ -2,9 +2,13 @@ import { parseArgs } from 'node:util'
 import { startServer } from '@talaria/server'
 import { install, uninstall } from './install.ts'
 
+declare const TALARIA_VERSION: string
+export const version = typeof TALARIA_VERSION === 'string' ? TALARIA_VERSION : 'development'
+
 const USAGE = `Usage: talaria <command>
 
 Commands:
+  version                 Print the bundled version
   install                 Install or update the service and Hermes plugin
   uninstall               Remove the service and plugin
   serve [--port <port>]   Run the Talaria server on 127.0.0.1 (default port 7720)
@@ -19,6 +23,9 @@ export interface Output {
 export async function run(args: string[], output: Output): Promise<number> {
   const [command, ...rest] = args
   switch (command) {
+    case 'version':
+      output.out(version + '\n')
+      return 0
     case 'install':
     case 'uninstall':
       if (rest.length) {
