@@ -30,6 +30,18 @@ handshake and resend unacknowledged work in order with its original IDs.
 Receivers deduplicate retries. The transport ID is independent of the message
 ID used for edits and the request ID used for prompts.
 
+A gateway with durable replay includes an `instanceId` in hello. It persists
+a `restart` event with that ID once per process, after any events left by its
+predecessor and before new work. The server holds commands until it has
+acknowledged this marker. Reconnecting the same process keeps the same ID.
+On restart, acknowledged turns without a completion become failures. Queued
+owner messages remain eligible for delivery.
+
+For `open` or a new home notice, the gateway can supply a fresh UUID as
+`newChatId` instead of waiting for a server allocation. This lets Hermes
+queue follow-up files and seed the session while the server is offline.
+Never combine it with `chatId` or reuse an existing conversation ID.
+
 ## Gateway or sender to server
 
 Fields below are in addition to `type` and `id`. A question mark means optional.
@@ -37,8 +49,9 @@ IDs, text, names and titles are strings. Flags are booleans and default to false
 
 | Type     | Fields                                                 | Effect                                                                                                                                                              |
 | -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| open     | title?                                                 | Reserve a conversation for a continuable delivery. The acknowledgement supplies its chat ID.                                                                        |
-| message  | chatId?, messageId, text, interim?, proactive?, files? | Set proactive to true for new and targeted notices. Omit chatId for a new notice. Reuse the returned chat ID with proactive false for later files in that delivery. |
+| restart  | none | Finish interrupted turns after replay. Only the active gateway may send this event. |
+| open     | newChatId?, title?                                                 | Reserve a conversation for a continuable delivery. The acknowledgement supplies its chat ID.                                                                        |
+| message  | chatId?, newChatId?, messageId, text, interim?, proactive?, files? | Set proactive to true for new and targeted notices. Omit chatId for a new notice. Reuse the returned chat ID with proactive false for later files in that delivery. |
 | edit     | chatId, messageId, text                                | Replace the text of the named agent message.                                                                                                                        |
 | start    | chatId                                                 | Mark the conversation Working.                                                                                                                                      |
 | complete | chatId, outcome                                        | End the turn with success, failure or stopped.                                                                                                                      |
