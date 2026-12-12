@@ -26,9 +26,10 @@ function watchInstallation(registration: ServiceWorkerRegistration) {
 function Root() {
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-    const updating = !!navigator.serviceWorker.controller
+    let updating = !!navigator.serviceWorker.controller
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (updating) window.dispatchEvent(new Event('app-update'))
+      updating = !!navigator.serviceWorker.controller
     })
     navigator.serviceWorker.register('/sw.js').then(watchInstallation).catch(failed)
   }, [])

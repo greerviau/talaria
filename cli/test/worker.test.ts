@@ -94,7 +94,7 @@ test('coalesces daily checks and retains a stale result on verification failure'
   expect(fetcher).toHaveBeenCalledTimes(2)
   assets['manifest.sig'] = Buffer.alloc(64)
   expect(await api.check(true)).toMatchObject({ stale: true, latest: { version: '1.1.0' } })
-  expect(api.install('1.1.0')).toBeUndefined()
+  expect(api.install('1.1.0', api.status().latest?.review ?? '')).toBeUndefined()
 })
 
 test
@@ -104,11 +104,11 @@ test
   async (mode) => {
     const { api, assets, host, fetcher, app } = fixture(mode === 'plugin' || mode === 'refusal')
     await api.check(false)
-    expect(api.install('1.0.0')).toBeUndefined()
-    const job = api.install('1.1.0')?.job
+    expect(api.install('1.0.0', api.status().latest?.review ?? '')).toBeUndefined()
+    const job = api.install('1.1.0', api.status().latest?.review ?? '')?.job
     if (!job) throw new Error('Expected job')
-    expect(api.install('1.1.0')?.job?.id).toBe(job.id)
-    expect(api.install('1.2.0')).toBeUndefined()
+    expect(api.install('1.1.0', api.status().latest?.review ?? '')?.job?.id).toBe(job.id)
+    expect(api.install('1.2.0', api.status().latest?.review ?? '')).toBeUndefined()
     if (mode === 'tamper') assets['talaria.json.gz'] = Buffer.from('bad')
     if (mode === 'offline')
       host.connected.mockImplementation(async (v) => {
@@ -144,7 +144,7 @@ test.skipIf(!process.versions.node.startsWith('22.'))(
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     onTestFinished(() => log.mockRestore())
     await api.check(false)
-    api.install('1.1.0')
+    api.install('1.1.0', api.status().latest?.review ?? '')
     host.connected.mockImplementation(async (version) => {
       if (version === '1.1.0') {
         host.idle.mockRejectedValueOnce(new Error('busy'))
@@ -159,3 +159,14 @@ test.skipIf(!process.versions.node.startsWith('22.'))(
     expect(host.restartGateway).toHaveBeenCalledTimes(2)
   },
 )
+
+test('confirmation binds the reviewed release and whether the gateway restarts', async () => {
+  const { api, host } = fixture()
+  const plan = (await api.check(false)).latest
+  if (!plan) throw new Error('Missing release')
+  expect(plan.restartGateway).toBe(false)
+  writeFileSync(join(host.plugin, '__init__.py'), 'changed')
+  expect(api.status().latest?.restartGateway).toBe(true)
+  expect(api.install(plan.version, plan.review)).toBeUndefined()
+  expect(api.status().job).toBeUndefined()
+})

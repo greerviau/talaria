@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
-import { mountClient } from './client.ts'
+import { mountClient, type UpdateService } from './client.ts'
 import { Core } from './core.ts'
 import { mountPlugin } from './plugin.ts'
 import { mountPush } from './push.ts'
@@ -16,6 +16,7 @@ export interface ServerOptions {
   passwordHash?: string
   webRoot?: string
   version?: string
+  updates?: UpdateService
   paused?: () => boolean
 }
 
@@ -61,6 +62,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         options.passwordHash,
         (api) => mountPush(api, core, (id) => client?.visible(id) ?? false),
         paused,
+        options.updates,
+        options.version,
       )
     if (options.webRoot) mountWeb(app, options.webRoot)
     const server = await new Promise<ReturnType<typeof serve>>((resolve, reject) => {

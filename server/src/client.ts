@@ -27,12 +27,29 @@ async function json<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   return result.data
 }
 
+export type UpdateService = {
+  status: () => object
+  check: (force: boolean) => Promise<object>
+  install: (version: string, review: string) => object | undefined
+}
+
+const confirmation = z.strictObject({
+  review: z.string().regex(/^[0-9a-f]{64}$/),
+  password: z.string().min(1).max(16384),
+  version: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/)
+    .max(64),
+})
+
 export function mountClient(
   app: Hono,
   core: Core,
   passwordHash: string,
   configure?: (app: Hono<ClientEnv>) => void,
   paused = () => false,
+  updates?: UpdateService,
+  version = 'development',
 ) {
   const api = new Hono<ClientEnv>()
   const { db } = core
@@ -177,6 +194,31 @@ export function mountClient(
     return c.body(new Uint8Array(photo.data))
   })
 
+  api.get('/api/updates', (c) =>
+    c.json(updates?.status() ?? { installed: version, enabled: false }),
+  )
+  if (updates) {
+    api.post('/api/updates/check', async (c) => {
+      const { force } = await json(c, z.strictObject({ force: z.boolean() }))
+      const result = await updates.check(force)
+      if (!session(db, c.req.header(), false)) return c.json({ error: 'Sign in required' }, 401)
+      return c.json(result)
+    })
+    api.post('/api/updates/install', async (c) => {
+      const input = await json(c, confirmation)
+      const result = await check(input.password)
+      if (!session(db, c.req.header(), false)) return c.json({ error: 'Sign in required' }, 401)
+      if (result === 'limited') {
+        c.header('Retry-After', '60')
+        return c.json({ error: 'Too many attempts. Try again in a minute.' }, 429)
+      }
+      if (result !== 'valid') return c.json({ error: 'Incorrect password' }, 403)
+      if (paused()) return c.json({ error: 'Talaria is restarting' }, 503)
+      const state = updates.install(input.version, input.review)
+      if (!state) return c.json({ error: 'Release unavailable. Check for updates again.' }, 409)
+      return c.json(state, 202)
+    })
+  }
   configure?.(api)
   api.all('/api/*', (c) => c.json({ error: 'Not found' }, 404))
   app.route('/', api)

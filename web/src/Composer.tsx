@@ -2,9 +2,16 @@ import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { encodeFile, errorText } from './api.ts'
 import { wake } from './Outbox.tsx'
-import { enqueue, savedSession, takeDraft } from './storage.ts'
+import { cached, draftKey, enqueue, remember, takeDraft } from './storage.ts'
+
+type Draft = { revision?: string; text: string; files: { key: string; file: File }[] }
+
+function attachment(file: File) {
+  return { key: crypto.randomUUID(), file }
+}
 
 type ComposerProps = {
+  device: string
   waiting?: boolean
   chatId?: string
   agent?: string
@@ -12,31 +19,47 @@ type ComposerProps = {
   onSent: () => void
 }
 
-export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerProps) {
+export function Composer({ device, waiting, chatId, agent, onStop, onSent }: ComposerProps) {
   const id = useId()
   const picker = useRef<HTMLInputElement>(null)
-  const [files, setFiles] = useState<{ key: string; file: File }[]>([])
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
+  const key = draftKey(chatId)
+  const [{ text, files, revision }, setDraft] = useState<Draft>({ text: '', files: [] })
+  const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    if (chatId) return
     const params = new URLSearchParams(location.search)
-    const share = params.get('share')
-    if (!share && !params.has('new')) return
-    input.current?.focus()
-    history.replaceState({}, '', '/')
-    if (share)
-      takeDraft(share)
-        .then((draft) => {
-          if (!draft || Date.now() - draft.created > 3600000)
-            throw new Error('Shared draft expired. Share it again.')
-          setText(draft.text)
-          setFiles(draft.files.map((file) => ({ file, key: crypto.randomUUID() })))
-        })
-        .catch((error) => setError(errorText(error)))
-  }, [chatId])
+    const share = !chatId && params.get('share')
+    if (!chatId && (share || params.has('new'))) {
+      input.current?.focus()
+      history.replaceState({}, '', '/')
+    }
+    async function restore() {
+      const draft = (await cached<Draft>(device, key)) ?? { text: '', files: [] }
+      setDraft(draft)
+      if (!share) return
+      const shared = await takeDraft(share)
+      if (!shared || Date.now() - shared.created > 3600000)
+        throw new Error('Shared draft expired. Share it again.')
+      const combined = {
+        revision: crypto.randomUUID(),
+        text: [draft.text, shared.text].filter(Boolean).join('\n'),
+        files: [...draft.files, ...shared.files.map(attachment)],
+      }
+      setDraft(combined)
+      await remember(device, key, combined)
+    }
+    restore()
+      .catch((error) => setError(errorText(error)))
+      .finally(() => setBusy(false))
+  }, [chatId, device, key])
+
+  function edit(value: Draft) {
+    const draft = { ...value, revision: crypto.randomUUID() }
+    setDraft(draft)
+    void remember(device, key, draft).catch(() => setError('Could not save draft on this device.'))
+  }
+
   async function send() {
     if (waiting || busy || !(text.trim() || files.length)) return
     setBusy(true)
@@ -51,12 +74,9 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
         text,
         files: await Promise.all(files.map(({ file }) => encodeFile(file))),
       }
-      const device = await savedSession()
-      if (!device) throw new Error('Sign in required')
-      await enqueue(device.id, message)
+      await enqueue(device, message, revision)
       wake()
-      setText('')
-      setFiles([])
+      setDraft({ text: '', files: [] })
       onSent()
     } catch (error) {
       setError(errorText(error))
@@ -93,7 +113,7 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
               disabled={busy}
               key={key}
               aria-label={`Remove ${file.name}`}
-              onClick={() => setFiles(files.filter((item) => item.key !== key))}
+              onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
             >
               {file.name}
               <X size={16} />
@@ -115,13 +135,7 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
             multiple
             ref={picker}
             onChange={(event) => {
-              setFiles([
-                ...files,
-                ...Array.from(event.target.files ?? [], (file) => ({
-                  key: crypto.randomUUID(),
-                  file,
-                })),
-              ])
+              edit({ text, files: [...files, ...Array.from(event.target.files ?? [], attachment)] })
               event.target.value = ''
             }}
           />
@@ -132,7 +146,7 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
             autoComplete="off"
             readOnly={busy}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => edit({ text: event.target.value, files })}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
