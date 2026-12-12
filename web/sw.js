@@ -58,3 +58,5 @@ self.addEventListener('sync', (event) => {
       })(),
     )
 })
+
+importScripts('/push.js')

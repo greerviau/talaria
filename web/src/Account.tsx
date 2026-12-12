@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type Device, errorText, post, refresh, type Session, signOut } from './api.ts'
 import { useResource } from './live.ts'
+import { Notifications } from './Notifications.tsx'
 import { changeDevice } from './storage.ts'
 
 export function Wordmark() {
@@ -80,6 +81,7 @@ export function Settings({ session, close }: { session: Session; close: () => vo
           <X />
         </button>
       </header>
+      <Notifications />
       <h3>Devices</h3>
       {devices.value?.map((device) => (
         <div className="device flex" key={device.id}>

@@ -6,6 +6,7 @@ import { Hono } from 'hono'
 import { mountClient } from './client.ts'
 import { Core } from './core.ts'
 import { mountPlugin } from './plugin.ts'
+import { mountPush } from './push.ts'
 import { mountWeb } from './web.ts'
 
 export interface ServerOptions {
@@ -37,7 +38,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     core.close()
   }
   try {
-    if (options.passwordHash) client = mountClient(app, core, options.passwordHash)
+    if (options.passwordHash)
+      client = mountClient(app, core, options.passwordHash, (api) =>
+        mountPush(api, core, (id) => client?.visible(id) ?? false),
+      )
     if (options.webRoot) mountWeb(app, options.webRoot)
     const server = await new Promise<ReturnType<typeof serve>>((resolve, reject) => {
       const starting = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port }, () =>
