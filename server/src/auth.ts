@@ -95,5 +95,5 @@ export function session(db: DatabaseSync, headers: IncomingHttpHeaders) {
   if (now - Number(device.last_seen) >= 60_000) {
     db.prepare('UPDATE devices SET last_seen=? WHERE id=?').run(now, String(device.id))
   }
-  return { id: String(device.id), name: String(device.name) }
+  return { id: String(device.id), name: String(device.name), token }
 }

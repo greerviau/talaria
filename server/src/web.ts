@@ -18,11 +18,13 @@ export function mountWeb(app: Hono, root: string) {
     )
     c.header('X-Content-Type-Options', 'nosniff')
     c.header('Referrer-Policy', 'no-referrer')
+    await next()
     c.header(
       'Cache-Control',
-      c.req.path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      c.res.ok && c.req.path.startsWith('/assets/')
+        ? 'public, max-age=31536000, immutable'
+        : 'no-cache',
     )
-    await next()
   })
   app.get('/chat/:id', serveStatic({ root, path: 'index.html' }))
   app.get('*', serveStatic({ root }))

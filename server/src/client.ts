@@ -52,26 +52,41 @@ export function mountClient(
     if (!allowedOrigin(c.req.header())) return c.json({ error: 'Invalid origin' }, 403)
     await next()
   })
-  api.post('/api/login', bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
-    const { password, name } = await json(c, login)
-    const result = await check(password)
-    if (result === 'limited') {
-      c.header('Retry-After', '60')
-      return c.json({ error: 'Too many attempts. Try again in a minute.' }, 429)
-    }
-    if (result !== 'valid') return c.json({ error: 'Incorrect password' }, 401)
-    const { device, token } = createDevice(db, name)
-    c.header('Set-Cookie', sessionCookie(c.req.header(), token))
-    return c.json(device)
-  })
+  api.post(
+    '/api/login',
+    bodyLimit({
+      maxSize: 16 * 1024,
+      onError: (c) => c.json({ error: 'Login exceeds 16 KiB' }, 413),
+    }),
+    async (c) => {
+      const { password, name } = await json(c, login)
+      const result = await check(password)
+      if (result === 'limited') {
+        c.header('Retry-After', '60')
+        return c.json({ error: 'Too many attempts. Try again in a minute.' }, 429)
+      }
+      if (result !== 'valid') return c.json({ error: 'Incorrect password' }, 401)
+      const { device, token } = createDevice(db, name)
+      c.header('Set-Cookie', sessionCookie(c.req.header(), token))
+      return c.json(device)
+    },
+  )
 
   api.use('/api/*', async (c, next) => {
     const device = session(db, c.req.header())
     if (!device) return c.json({ error: 'Sign in required' }, 401)
+    if (c.req.path === '/api/session')
+      c.header('Set-Cookie', sessionCookie(c.req.header(), device.token))
     c.set('deviceId', device.id)
     await next()
   })
-  api.use('/api/*', bodyLimit({ maxSize: MAX_FRAME }))
+  api.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: MAX_FRAME,
+      onError: (c) => c.json({ error: 'Request exceeds 32 MiB' }, 413),
+    }),
+  )
   api.use('/api/*', async (c, next) => {
     if (c.req.raw.body) {
       // Recheck after a slow upload in case another device revoked this one.

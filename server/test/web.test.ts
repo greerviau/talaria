@@ -17,7 +17,9 @@ test('deep links serve the shell and missing assets and API calls stay 404', asy
       expect(await response.text()).toContain('Inbox')
     }
     for (const path of ['/api/chats', '/assets/missing.js']) {
-      expect((await fetch(url + path)).status).toBe(404)
+      const response = await fetch(url + path)
+      expect(response.status).toBe(404)
+      expect(response.headers.get('cache-control') ?? '').not.toContain('immutable')
     }
   } finally {
     await server.close()

@@ -1,6 +1,7 @@
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { request } from 'node:http'
+import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -81,6 +82,7 @@ test('keeps a device across restarts and forgets it on logout', async () => {
   expect(set).toContain('SameSite=Strict')
   expect(set).toMatch(/Max-Age=\d{7,}/)
   expect(set).not.toContain('Secure')
+  expect((await api('session', cookie)).headers.get('set-cookie')).toContain(cookie)
   const stored = server.core.db.prepare('SELECT session_hash FROM devices').get()
   expect(stored?.session_hash).toMatch(/^[a-f0-9]{64}$/)
   expect(stored?.session_hash).not.toBe(cookie.split('=')[1])
@@ -114,6 +116,10 @@ test('accepts matching proxy origins and rejects cross-origin login, mutations a
   expect((await api('logout', cookie, 'POST', undefined, bad)).status).toBe(403)
   await expect(connect(cookie, bad)).rejects.toThrow('403')
   const local = await login('dev')
+  await expect(
+    connect(local.cookie, { host: 'outside.example.test', origin: 'http://outside.example.test' }),
+  ).rejects.toThrow('403')
+  await expect(connect(local.cookie, { 'sec-fetch-site': 'same-site' })).rejects.toThrow('403')
   const vite = await connect(local.cookie, {
     host: 'localhost:5173',
     origin: 'http://localhost:5173',
@@ -127,6 +133,7 @@ test('limits concurrent guesses before hashing and rejects malformed login input
   expect(
     (await api('login', '', 'POST', { name: 'phone', password: 'x'.repeat(20000) })).status,
   ).toBe(413)
+  await login('valid')
   const attempts = await Promise.all(
     Array.from({ length: 6 }, (_, i) =>
       api('login', '', 'POST', { name: String(i), password: 'wrong' }),
@@ -209,6 +216,7 @@ test('serves files and avatar bytes, and routes chat changes and prompt answers 
           mime: 'text/html',
           data: Buffer.from('test').toString('base64'),
         },
+        { name: 'image.png', mime: 'image/png', data: 'YWJj' },
       ],
     })
   const { chatId } = await (await send()).json()
@@ -221,6 +229,9 @@ test('serves files and avatar bytes, and routes chat changes and prompt answers 
     "attachment; filename*=UTF-8''sample%20file.html",
   )
   expect(file.headers.get('x-content-type-options')).toBe('nosniff')
+  expect(file.headers.get('content-security-policy')).toContain('sandbox')
+  const image = await api(`files/${detail.messages[0].files[1].id}`, cookie)
+  expect(image.headers.get('content-disposition')).toContain('inline')
   expect(await file.text()).toBe('test')
 
   const photo = 'agents/hermes/photo'
@@ -257,4 +268,19 @@ test('serves files and avatar bytes, and routes chat changes and prompt answers 
   expect((await post('reopen')).status).toBe(204)
   expect((await post('delete')).status).toBe(204)
   expect((await api(chat, cookie)).status).toBe(404)
+})
+
+test('rejected upgrades release half-open clients and tolerate resets', async () => {
+  for (const path of ['live', 'plugin']) {
+    const socket = createConnection({ port: server.port, host: '127.0.0.1', allowHalfOpen: true })
+    await once(socket, 'connect')
+    const closed = once(socket, 'end')
+    socket.write(
+      `GET /api/${path} HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+    )
+    socket.resume()
+    await closed
+    socket.destroy()
+  }
+  expect((await api('health')).ok).toBe(true)
 })
