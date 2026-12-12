@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -23,10 +24,24 @@ const dotenv = '# tokens\nDISCORD_BOT_TOKEN=sample\nTALARIA_OTHER=keep'
 const password = 'sample password with spaces '
 const read = (path: string) => readFileSync(path, 'utf8')
 
-function fixture() {
+const gateway = ['hermes', '-p', 'default', 'gateway', 'restart', '--detach']
+
+function command(...args: string[]): string {
+  if (args[0] === 'loginctl') return 'no'
+  if (args.includes('--property=MainPID')) return '123'
+  if (args.includes('show')) return 'ActiveState=active\nUnitFileState=enabled'
+  if (args[0] !== 'systemctl' && args[0] !== 'hermes') throw new Error('Unexpected command')
+  return ''
+}
+
+function backups(home: string) {
+  return readdirSync(home, { recursive: true }).filter((path) => path.includes('.talaria-'))
+}
+
+function fixture(profile = '') {
   const home = mkdtempSync(join(tmpdir(), 'talaria install-'))
   onTestFinished(() => rmSync(home, { recursive: true, force: true }))
-  const hermes = join(home, '.hermes')
+  const hermes = join(home, '.hermes', profile)
   const bundle = join(home, 'dist')
   const data = join(home, '.local/share/talaria')
   const env = join(data, 'server.env')
@@ -38,7 +53,7 @@ function fixture() {
   vi.stubEnv('HOME', home)
   vi.stubEnv('HERMES_HOME', hermes)
   vi.stubEnv('XDG_CONFIG_HOME', join(home, '.config'))
-  mkdirSync(hermes)
+  mkdirSync(hermes, { recursive: true })
   writeFileSync(config, original)
   writeFileSync(secrets, dotenv)
   mkdirSync(join(bundle, 'web'), { recursive: true })
@@ -46,16 +61,13 @@ function fixture() {
   writeFileSync(join(bundle, 'web/index.html'), 'web')
   writeFileSync(join(bundle, 'talaria.js'), 'server')
   writeFileSync(join(bundle, 'plugin/talaria/plugin.yaml'), 'plugin')
-  const io = { out: vi.fn() }
+  const io = { out: vi.fn(), err: vi.fn() }
   const host = {
     bundle,
     ask: vi.fn((_message: string, hidden?: boolean): string => (hidden ? password : '')),
-    command: vi.fn((...args: string[]): string => {
-      if (args[0] === 'loginctl') return 'no'
-      if (args.includes('show')) return 'ActiveState=active\nUnitFileState=enabled'
-      if (args[0] !== 'systemctl' && args[0] !== 'hermes') throw new Error('Unexpected command')
-      return ''
-    }),
+    command: vi.fn(command),
+    fetch: vi.fn<typeof fetch>(async () => Response.json({ ok: true, pid: 123 })),
+    pause: vi.fn(async () => {}),
   }
   return { home, io, host, data, env, db, config, secrets, unit, plugin }
 }
@@ -87,11 +99,12 @@ test('install enables the service at boot and pairs Hermes. Upgrade preserves da
   expect(read(unit)).toContain('EnvironmentFile=%h/.local/share/talaria/server.env')
   expect(read(unit)).toContain('talaria.js" serve')
   expect(read(unit)).toContain('WantedBy=default.target')
+  expect(JSON.parse(read(join(data, 'app/package.json')))).toEqual({ type: 'module' })
   expect(read(unit)).not.toContain(vars.TALARIA_SECRET)
   expect(host.command).toHaveBeenCalledWith('loginctl', 'enable-linger')
   expect(host.command).toHaveBeenCalledWith('systemctl', '--user', 'enable', 'talaria.service')
   expect(host.command).toHaveBeenCalledWith('systemctl', '--user', 'restart', 'talaria.service')
-  expect(host.command).toHaveBeenCalledWith('hermes', 'gateway', 'restart', '--detach')
+  expect(host.command).toHaveBeenCalledWith(...gateway)
   expect(io.out.mock.calls[0]?.[0].split('\n')).toContain(
     'tailscale serve --bg --https=443 http://127.0.0.1:7720',
   )
@@ -125,7 +138,7 @@ test('uninstall keeps data by default and removes only Talaria settings. Explici
     '--now',
     'talaria.service',
   )
-  expect(host.command).toHaveBeenLastCalledWith('hermes', 'gateway', 'restart', '--detach')
+  expect(host.command).toHaveBeenLastCalledWith(...gateway)
   for (const path of [plugin, unit, join(data, 'app')]) expect(existsSync(path)).toBe(false)
   expect(read(config)).toBe(`${original}new_setting: true\n`)
   expect(read(secrets)).toBe(`${dotenv}\nNEW=keep`)
@@ -139,56 +152,137 @@ test('uninstall keeps data by default and removes only Talaria settings. Explici
   for (const path of [db, `${db}-wal`, `${db}-shm`, env]) expect(existsSync(path)).toBe(false)
 })
 
-test('a failed first gateway restart rolls back service, database, plugin and config', async () => {
+test('install waits for a healthy active service before restarting the selected profile', async () => {
+  const { io, host } = fixture('profiles/work')
+  host.fetch
+    .mockRejectedValueOnce(new Error('connection refused'))
+    .mockResolvedValueOnce(new Response('starting', { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ ok: false, pid: 123 }))
+  await install(io, host)
+  expect(host.fetch).toHaveBeenCalledTimes(4)
+  expect(host.fetch).toHaveBeenLastCalledWith(
+    'http://127.0.0.1:7720/api/health',
+    expect.objectContaining({ redirect: 'error' }),
+  )
+  expect(host.pause).toHaveBeenCalledTimes(3)
+  expect(host.command.mock.calls.slice(-4)).toEqual([
+    ['systemctl', '--user', 'restart', 'talaria.service'],
+    ['systemctl', '--user', 'show', '--property=MainPID', '--value', 'talaria.service'],
+    ['systemctl', '--user', 'is-active', '--quiet', 'talaria.service'],
+    ['hermes', 'gateway', 'restart', '--detach'],
+  ])
+  const order = host.command.mock.invocationCallOrder
+  expect(host.fetch.mock.invocationCallOrder[0]).toBeGreaterThan(Number(order.at(-4)))
+  expect(host.fetch.mock.invocationCallOrder.at(-1)).toBeLessThan(Number(order.at(-3)))
+})
+
+test.each([
+  ['unreachable', 'did not become ready'],
+  ['wrong pid', 'Another process'],
+  ['inactive', 'unit inactive'],
+])('an %s service rolls back before any gateway restart', async (failure, message) => {
   const f = fixture()
-  const { io, host, config, secrets, env, db, plugin, unit } = f
+  if (failure === 'unreachable') f.host.fetch.mockRejectedValue(new Error('connection refused'))
+  if (failure === 'wrong pid') f.host.fetch.mockResolvedValue(Response.json({ ok: true, pid: 456 }))
+  if (failure === 'inactive')
+    f.host.command.mockImplementation((...args) => {
+      if (args.includes('is-active')) throw new Error('unit inactive')
+      return command(...args)
+    })
+  await expect(install(f.io, f.host)).rejects.toThrow(message)
+  expect(f.host.command.mock.calls.some(([name]) => name === 'hermes')).toBe(false)
+  expect(read(f.config)).toBe(original)
+  expect(read(f.secrets)).toBe(dotenv)
+  expect(existsSync(f.unit)).toBe(false)
+  expect(existsSync(f.plugin)).toBe(false)
+  expect(backups(f.home)).toEqual([])
+})
+
+test('a gateway refusal rolls back a fresh install without retrying Hermes', async () => {
+  const { home, io, host, config, secrets, env, db, plugin, unit } = fixture()
   host.command.mockImplementation((...args) => {
-    if (args[0] === 'hermes' && existsSync(unit)) {
+    if (args[0] === 'hermes') {
       writeFileSync(db, 'new')
       throw new Error('restart failed')
     }
-    return 'no'
+    return command(...args)
   })
   await expect(install(io, host)).rejects.toThrow('restart failed')
   expect(read(config)).toBe(original)
   expect(read(secrets)).toBe(dotenv)
   for (const path of [env, db, plugin, unit]) expect(existsSync(path)).toBe(false)
-  expect(host.command).toHaveBeenCalledWith(
-    'systemctl',
-    '--user',
-    'disable',
-    '--now',
-    'talaria.service',
-  )
-  expect(host.command).toHaveBeenCalledWith('loginctl', 'disable-linger')
+  expect(host.command.mock.calls.filter(([name]) => name === 'hermes')).toEqual([gateway])
+  expect(host.command.mock.calls.slice(-4)).toEqual([
+    gateway,
+    ['systemctl', '--user', 'disable', '--now', 'talaria.service'],
+    ['systemctl', '--user', 'daemon-reload'],
+    ['loginctl', 'disable-linger'],
+  ])
+  expect(backups(home)).toEqual([])
   expect(io.out).not.toHaveBeenCalled()
 })
 
-test.each([install, uninstall])(
-  'a failed upgrade or purge restores the existing installation',
-  async (operation) => {
-    const f = fixture()
-    const { io, host, config, secrets, env, db, plugin, unit } = f
-    await install(io, host)
-    writeFileSync(db, 'keep')
-    const files = [config, secrets, env, db, join(plugin, 'plugin.yaml'), unit]
-    const saved = files.map(read)
-    writeFileSync(join(host.bundle, 'plugin/talaria/plugin.yaml'), 'replacement')
-    host.ask.mockReturnValueOnce('yes')
-    let failed = false
-    host.command.mockImplementation((...args) => {
-      if (args.includes('show')) return 'ActiveState=active\nUnitFileState=enabled'
-      if (!failed && args[0] === 'hermes') {
-        failed = true
-        throw new Error('gateway down')
-      }
-      return 'yes'
-    })
-    await expect(operation(io, host)).rejects.toThrow('gateway down')
-    expect(files.map(read)).toEqual(saved)
-    expect(host.command).toHaveBeenLastCalledWith('hermes', 'gateway', 'restart', '--detach')
-  },
-)
+test('a refused upgrade restores the previous files and restarts the old service', async () => {
+  const { home, io, host, config, secrets, env, db, plugin, unit } = fixture()
+  await install(io, host)
+  writeFileSync(db, 'keep')
+  const files = [config, secrets, env, db, join(plugin, 'plugin.yaml'), unit]
+  const saved = files.map(read)
+  writeFileSync(join(host.bundle, 'plugin/talaria/plugin.yaml'), 'replacement')
+  host.command.mockClear().mockImplementation((...args) => {
+    if (args[0] === 'hermes') throw new Error('gateway down')
+    if (args[0] === 'loginctl') return 'yes'
+    return command(...args)
+  })
+  await expect(install(io, host)).rejects.toThrow('gateway down')
+  expect(files.map(read)).toEqual(saved)
+  expect(host.command.mock.calls.filter(([name]) => name === 'hermes')).toEqual([gateway])
+  expect(host.command.mock.calls.slice(-4)).toEqual([
+    gateway,
+    ['systemctl', '--user', 'daemon-reload'],
+    ['systemctl', '--user', 'enable', 'talaria.service'],
+    ['systemctl', '--user', 'restart', 'talaria.service'],
+  ])
+  expect(backups(home)).toEqual([])
+})
+
+test('a purge rolls back files when systemd fails and cleans restored backups', async () => {
+  const { home, io, host, config, secrets, env, db, plugin, unit } = fixture()
+  await install(io, host)
+  writeFileSync(db, 'keep')
+  const files = [config, secrets, env, db, join(plugin, 'plugin.yaml'), unit]
+  const saved = files.map(read)
+  host.ask.mockReturnValueOnce('yes')
+  host.command.mockClear().mockImplementation((...args) => {
+    if (args.includes('daemon-reload')) throw new Error('reload failed')
+    return command(...args)
+  })
+  await expect(uninstall(io, host)).rejects.toThrow('Rollback incomplete')
+  expect(files.map(read)).toEqual(saved)
+  expect(backups(home)).toEqual([])
+  expect(host.command.mock.calls.some(([name]) => name === 'hermes')).toBe(false)
+})
+
+test.each(['', 'profiles/work'])('uninstall survives a refused restart for %j', async (profile) => {
+  const { home, io, host, config, secrets, env, db, plugin, unit, data } = fixture(profile)
+  await install(io, host)
+  writeFileSync(db, 'delete')
+  host.ask.mockReturnValueOnce('yes')
+  host.command.mockClear().mockImplementation((...args) => {
+    if (args[0] === 'hermes') throw new Error('restart refused')
+    return command(...args)
+  })
+  await uninstall(io, host)
+  const manual = profile ? ['hermes', 'gateway', 'restart', '--detach'] : gateway
+  expect(host.command.mock.calls.filter(([name]) => name === 'hermes')).toEqual([manual])
+  expect(io.err).toHaveBeenCalledWith(expect.stringContaining(manual.join(' ')))
+  expect(io.out).toHaveBeenLastCalledWith('Talaria uninstalled.\n')
+  expect(read(config)).toBe(original)
+  expect(read(secrets)).toBe(dotenv)
+  for (const path of [env, db, plugin, unit, join(data, 'app')])
+    expect(existsSync(path)).toBe(false)
+  expect(backups(home)).toEqual([])
+})
 
 test('a symlink cannot redirect a config write', async () => {
   const f = fixture()
@@ -245,4 +339,52 @@ test('an explicit install clears only the Talaria aliases from the disabled list
   const config = pluginConfig(yaml, true)
   expect(parse(config).plugins).toEqual({ disabled: ['other'], enabled: ['platforms/talaria'] })
   expect(parse(pluginConfig(config, false)).plugins).toEqual({ disabled: ['other'] })
+})
+
+test.each([
+  '---\n',
+  '--- # document\n...\n',
+  'plugins:\n',
+  'plugins: null\n',
+  '{plugins}\n',
+  'plugins: {enabled}\n',
+  'plugins: # note\nrest: keep\n',
+  'plugins:\n  enabled:\n',
+  'plugins: {enabled: null, extra: keep}\n',
+  'plugins:\n  enabled: # note\n  disabled: [other]\n',
+])('install fills empty Hermes settings in %j', (yaml) => {
+  const installed = pluginConfig(yaml, true)
+  expect(parse(installed).plugins.enabled).toEqual(['platforms/talaria'])
+  expect(pluginConfig(installed, true)).toBe(installed)
+  const removed = pluginConfig(installed, false)
+  expect(parse(removed)?.plugins?.enabled ?? []).toEqual([])
+  if (yaml.includes('# note')) expect(removed).toContain('# note')
+  if (yaml.includes('keep')) expect(removed).toContain('keep')
+})
+
+test.each([
+  '  enabled: [platforms/talaria, talaria, other, platforms/talaria,]\n',
+  '  enabled:\n  - talaria\n  - other\n  - platforms/talaria\n',
+  '  enabled:\n    - other\n    - "talaria"\n    - platforms/talaria\n',
+])('uninstall removes all aliases after Hermes rewrites %j', (enabled) => {
+  const rest = 'platforms:\n  slack: { enabled: true } # keep\n'
+  const yaml = `---\nplugins:\n${enabled}  disabled: [other2, talaria, platforms/talaria]\n${rest}`
+  const removed = pluginConfig(yaml, false)
+  expect(parse(removed).plugins).toEqual({ enabled: ['other'], disabled: ['other2'] })
+  expect(removed.endsWith(rest)).toBe(true)
+  expect(pluginConfig(removed, false)).toBe(removed)
+})
+
+test('a comment between flow entries survives removal of the first plugin', () => {
+  const yaml = 'plugins:\n  enabled: [platforms/talaria, # keep\n    other, talaria]\n'
+  const removed = pluginConfig(yaml, false)
+  expect(parse(removed).plugins.enabled).toEqual(['other'])
+  expect(removed).toContain('# keep')
+})
+
+test('removing the last indentless entry keeps the next setting and its comment', () => {
+  const yaml = 'plugins:\n  enabled:\n  - talaria\n  disabled: [other] # keep\n'
+  const removed = pluginConfig(yaml, false)
+  expect(parse(removed).plugins).toEqual({ enabled: [], disabled: ['other'] })
+  expect(removed).toContain('  disabled: [other] # keep\n')
 })

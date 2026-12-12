@@ -29,7 +29,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const app = new Hono()
   const core = new Core(options.dbPath ?? ':memory:')
   const plugin = mountPlugin(core, options.secret)
-  app.get('/api/health', (c) => c.json({ ok: true }))
+  app.get('/api/health', (c) => c.json({ ok: true, pid: process.pid }))
 
   let client: ReturnType<typeof mountClient> | undefined
   function dispose() {

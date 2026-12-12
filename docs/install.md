@@ -11,7 +11,9 @@ Copy the entire `dist` directory to the Linux host that runs Hermes. Keep `talar
 
 ## Set up the service
 
-Use the account that runs the Hermes gateway. The host needs Node 22.18 or later in the Node 22 series, systemd user services, Hermes 0.23.2 and Tailscale. If you use a custom `HERMES_HOME`, export it before each install or uninstall. Wait for active Hermes turns to finish because setup restarts the gateway.
+Use the account that runs the Hermes gateway. The host needs Node 22.18 or later in the Node 22 series, systemd user services, Hermes 0.23.2 and Tailscale. Wait for active Hermes turns to finish before you install, update or uninstall Talaria. Each command restarts the gateway.
+
+If you use a custom `HERMES_HOME`, export the same path before each command. For a path ending in `profiles/<name>`, the installer restarts that profile's gateway. For a root Hermes home, it selects the default profile even if Hermes saved a different one.
 
 From the directory that contains `dist`, run the installer in a terminal.
 
@@ -21,7 +23,9 @@ node dist/talaria.js install
 
 Enter the password you will use to sign in. The installer enables user lingering so the service starts at boot. It installs the plugin under `~/.hermes/plugins/platforms/talaria`, adds it to `plugins.enabled` in `config.yaml` and sets its connection and owner in `.env`.
 
-Talaria listens on `127.0.0.1:7720`. To make it available on your tailnet, run the command the installer prints.
+Before restarting Hermes, the installer checks that `talaria.service` is active and that its main process answers `http://127.0.0.1:7720/api/health`. If startup fails or Hermes refuses the restart, the installer rolls back its changes.
+
+To make Talaria available on your tailnet, run the command the installer prints.
 
 ```sh
 tailscale serve --bg --https=443 http://127.0.0.1:7720
@@ -47,3 +51,5 @@ node dist/talaria.js uninstall
 ```
 
 Press Enter to keep conversations, signed-in devices and credentials for a future install. Answer `yes` to delete them. Uninstall leaves user lingering and Tailscale Serve settings in place.
+
+If Hermes refuses the restart, the service and plugin stay removed. When the gateway can restart, run the command in the warning with the same `HERMES_HOME`.

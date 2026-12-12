@@ -12,7 +12,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { parseEnv } from 'node:util'
 import { hashPassword, passwordCheck } from '../../server/src/auth.ts'
 import { pluginConfig, pluginEnv } from './install-hermes.ts'
@@ -22,6 +23,9 @@ const serve = 'tailscale serve --bg --https=443 http://127.0.0.1:7720'
 const output = {
   out(text: string) {
     process.stdout.write(text)
+  },
+  err(text: string) {
+    process.stderr.write(text)
   },
 }
 
@@ -61,7 +65,35 @@ function ask(message: string, secret = false) {
   )
 }
 
-const runtime = { command, ask, bundle: import.meta.dirname }
+const runtime = { command, ask, bundle: import.meta.dirname, fetch, pause: () => delay(250) }
+
+async function waitForService(
+  systemctl: (...args: string[]) => string,
+  { fetch, pause }: typeof runtime,
+) {
+  const url = 'http://127.0.0.1:7720/api/health'
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (attempt) await pause()
+    let health: { ok?: boolean; pid?: number } | null
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(750), redirect: 'error' })
+      if (!response.ok) {
+        await response.body?.cancel()
+        continue
+      }
+      health = await response.json()
+    } catch {
+      continue
+    }
+    if (health?.ok !== true || !health.pid || !Number.isSafeInteger(health.pid) || health.pid < 1)
+      continue
+    const pid = systemctl('show', '--property=MainPID', '--value', service)
+    if (pid !== String(health.pid)) throw new Error(`Another process answered at ${url}`)
+    systemctl('is-active', '--quiet', service)
+    return
+  }
+  throw new Error(`${service} did not become ready at ${url}`)
+}
 
 function read(path: string) {
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
@@ -107,13 +139,14 @@ class Changes {
         errors.push(e)
       }
     }
-    if (errors.length > 1) {
-      throw new AggregateError(
-        errors,
-        `${error}. Rollback incomplete. Check ${this.backups.join(', ')}`,
-      )
+    const retained = this.backups.filter((tmp) => existsSync(join(tmp, 'old')))
+    for (const tmp of this.backups) {
+      if (!retained.includes(tmp)) rmSync(tmp, { recursive: true, force: true })
     }
-    this.clean()
+    if (errors.length > 1) {
+      const recovery = retained.length ? ` Check ${retained.join(', ')}` : ''
+      throw new AggregateError(errors, `${error}. Rollback incomplete.${recovery}`)
+    }
     throw error
   }
 
@@ -140,11 +173,8 @@ WantedBy=default.target
 `
 }
 
-async function apply(
-  installing: boolean,
-  io: typeof output,
-  { command, ask, bundle }: typeof runtime,
-) {
+async function apply(installing: boolean, io: typeof output, host: typeof runtime) {
+  const { command, ask, bundle } = host
   const p = paths()
   const previous = read(p.env)
   const database = [p.db, `${p.db}-wal`, `${p.db}-shm`]
@@ -173,10 +203,11 @@ async function apply(
   const config = pluginConfig(read(p.config), installing)
   const dotenv = pluginEnv(read(p.dotenv), installing ? secret : undefined)
   const systemctl = (...args: string[]) => command('systemctl', '--user', ...args)
-  const restartGateway = () => command('hermes', 'gateway', 'restart', '--detach')
+  const profile = basename(dirname(p.hermes)) === 'profiles' ? [] : ['-p', 'default']
+  const gateway = ['hermes', ...profile, 'gateway', 'restart', '--detach'] as const
+  const restartGateway = () => command(...gateway)
   const state = installed ? systemctl('show', '--property=ActiveState,UnitFileState', service) : ''
   const changes = new Changes()
-  let gateway = false
   try {
     if (
       installing &&
@@ -186,9 +217,6 @@ async function apply(
       command('loginctl', 'enable-linger')
       changes.undo.push(() => command('loginctl', 'disable-linger'))
     }
-    changes.undo.push(() => {
-      if (gateway) restartGateway()
-    })
     changes.undo.push(() => {
       systemctl('daemon-reload')
       if (installed) {
@@ -200,6 +228,7 @@ async function apply(
     if (installing) {
       changes.replace(p.app, (stage) => {
         mkdirSync(stage)
+        writeFileSync(join(stage, 'package.json'), '{"type":"module"}\n')
         cpSync(join(bundle, 'talaria.js'), join(stage, 'talaria.js'))
         cpSync(join(bundle, 'web'), join(stage, 'web'), { recursive: true })
       })
@@ -234,14 +263,20 @@ TALARIA_PORT=7720
         })
       systemctl('enable', service)
       systemctl('restart', service)
+      await waitForService(systemctl, host)
+      restartGateway()
     }
-    gateway = true
-    restartGateway()
-    if (installing) systemctl('is-active', '--quiet', service)
   } catch (error) {
     changes.rollback(error)
   }
   changes.clean()
+  if (!installing) {
+    try {
+      restartGateway()
+    } catch {
+      io.err(`Warning: Hermes gateway restart failed. Run ${gateway.join(' ')} manually.\n`)
+    }
+  }
   io.out(
     installing ? `Talaria installed. To enable HTTPS, run:\n${serve}\n` : 'Talaria uninstalled.\n',
   )
