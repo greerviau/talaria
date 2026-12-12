@@ -35,8 +35,8 @@ button {
   cursor: pointer;
   justify-content: center;
   gap: 8px;
-  min-width: 48px;
-  min-height: 48px;
+  min-width: var(--control-size);
+  min-height: var(--control-size);
   font-weight: 600;
   border-radius: 12px;
 }
@@ -71,7 +71,7 @@ a {
   margin: 8px 0;
 }
 main {
-  height: 100dvh;
+  line-height: 1.5;
   align-items: stretch;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
@@ -105,7 +105,7 @@ main {
 .tabs button {
   flex: auto;
   color: var(--metadata);
-  font-size: 15px;
+  font-size: var(--list-size);
   position: relative;
   border-radius: 0;
 }
@@ -122,7 +122,7 @@ main {
   background: currentColor;
 }
 .count {
-  font-size: 13px;
+  font-size: var(--metadata-size);
   line-height: 20px;
   padding: 0 6px;
   background: var(--panel);
@@ -170,12 +170,12 @@ main {
 .by,
 .tools {
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--metadata-size);
   font-weight: 600;
   color: var(--metadata);
 }
 time {
-  font-size: 13px;
+  font-size: var(--metadata-size);
   color: var(--metadata);
   font-weight: 450;
   font-variant-numeric: tabular-nums;
@@ -202,7 +202,7 @@ time {
   --tone: var(--metadata);
 }
 .row strong {
-  font-size: 17px;
+  font-size: var(--subject-size);
   font-weight: 530;
   display: block;
   margin: 4px 0;
@@ -251,8 +251,8 @@ label {
 .bar input,
 .bar textarea {
   flex: 1;
-  min-height: 48px;
-  min-width: 48px;
+  min-height: var(--control-size);
+  min-width: var(--control-size);
 }
 .bar textarea {
   resize: none;
@@ -310,7 +310,7 @@ mark {
   gap: 4px;
 }
 .heading h1 {
-  font-size: 17px;
+  font-size: var(--subject-size);
   line-height: 1.3;
   flex: 1;
   letter-spacing: -0.035em;
@@ -416,7 +416,7 @@ mark {
   margin-top: 8px;
   border-top: 1px solid var(--rule);
   font-weight: 600;
-  min-height: 48px;
+  min-height: var(--control-size);
   color: inherit;
   text-decoration: none;
 }
@@ -452,7 +452,7 @@ pre {
 }
 pre,
 code {
-  font: 14px / 1.6 var(--font-code);
+  font: var(--code-size) / 1.6 var(--font-code);
   letter-spacing: 0;
 }
 .streaming p:last-child::after {
@@ -565,7 +565,7 @@ dialog .flex {
     padding-block: 12px;
   }
   .snippet {
-    font-size: 15px;
+    font-size: var(--list-size);
   }
   .heading {
     padding: 20px 32px;
@@ -645,10 +645,35 @@ dialog .flex {
 }
 .choice button {
   flex: 1 1 100px;
-  font-size: 15px;
+  font-size: var(--list-size);
   padding: 0 8px;
   overflow-wrap: anywhere;
 }
 .choice .more {
   flex: 0 0 72px;
+}
+#root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+#root main {
+  min-height: 0;
+  flex: 1;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--selection);
+  padding: 4px 12px;
+  color: var(--action);
+  overflow-wrap: anywhere;
+}
+.notice span {
+  max-height: 15dvh;
+  overflow: auto;
 }

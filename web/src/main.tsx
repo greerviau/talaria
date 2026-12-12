@@ -1,8 +1,40 @@
 import '@fontsource-variable/inter'
 import './tokens.css'
+import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 
+function failed() {
+  window.dispatchEvent(new Event('install-failed'))
+}
+
+// Registration resolves before the worker has finished precaching its shell.
+function watchInstallation(registration: ServiceWorkerRegistration) {
+  function installed(this: ServiceWorker) {
+    if (this.state === 'redundant') failed()
+  }
+  function watch() {
+    registration.installing?.addEventListener('statechange', installed, { once: true })
+  }
+  registration.addEventListener('updatefound', watch)
+  watch()
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void registration.update().catch(() => {})
+  })
+}
+
+function Root() {
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    const updating = !!navigator.serviceWorker.controller
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (updating) window.dispatchEvent(new Event('app-update'))
+    })
+    navigator.serviceWorker.register('/sw.js').then(watchInstallation).catch(failed)
+  }, [])
+  return <App />
+}
+
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')
-createRoot(root).render(<App />)
+createRoot(root).render(<Root />)
