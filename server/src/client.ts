@@ -8,7 +8,11 @@ import { liveUpdates } from './live.ts'
 import { fail, identifier, MAX_FILES_BYTES, MAX_FRAME, sendInput } from './protocol.ts'
 
 type ClientEnv = { Variables: { deviceId: string } }
-const login = z.strictObject({ password: z.string().min(1), name: identifier })
+const login = z.strictObject({
+  password: z.string().min(1),
+  name: identifier,
+  pushEndpoint: z.string().max(4096).optional(),
+})
 const answer = z.strictObject({
   requestId: identifier,
   answer: z.union([sendInput.shape.text, z.array(sendInput.shape.text)]),
@@ -62,7 +66,7 @@ export function mountClient(
       onError: (c) => c.json({ error: 'Login exceeds 16 KiB' }, 413),
     }),
     async (c) => {
-      const { password, name } = await json(c, login)
+      const { password, name, pushEndpoint } = await json(c, login)
       const result = await check(password)
       if (result === 'limited') {
         c.header('Retry-After', '60')
@@ -70,6 +74,12 @@ export function mountClient(
       }
       if (result !== 'valid') return c.json({ error: 'Incorrect password' }, 401)
       const { device, token } = createDevice(db, name)
+      // Browser push survives a lost cookie. Move an existing opt-in without restoring revoked ones.
+      if (pushEndpoint)
+        db.prepare('UPDATE subscriptions SET device_id=? WHERE endpoint=?').run(
+          device.id,
+          pushEndpoint,
+        )
       c.header('Set-Cookie', sessionCookie(c.req.header(), token))
       return c.json(device)
     },
