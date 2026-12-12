@@ -1,0 +1,106 @@
+import { X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Device, errorText, post, refresh, type Session } from './api.ts'
+import { useResource } from './live.ts'
+
+export function Wordmark() {
+  return <span className="wordmark" role="img" aria-label="Talaria" />
+}
+
+export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const name = /Android/i.test(navigator.userAgent)
+    ? 'Android'
+    : /Macintosh/i.test(navigator.userAgent)
+      ? 'Mac'
+      : 'Browser'
+  return (
+    <main className="login">
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (busy) return
+          setBusy(true)
+          const form = new FormData(event.currentTarget)
+          try {
+            onLogin(await post<Session>('/login', Object.fromEntries(form)))
+          } catch (error) {
+            setError(errorText(error))
+            setBusy(false)
+          }
+        }}
+      >
+        <Wordmark />
+        <label>
+          Password
+          <input type="password" autoComplete="current-password" name="password" required />
+        </label>
+        <label>
+          Device name
+          <input name="name" autoComplete="off" defaultValue={name} required />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" className="primary" disabled={busy}>
+          Sign in
+        </button>
+      </form>
+    </main>
+  )
+}
+
+export function Settings({ session, close }: { session: Session; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const devices = useResource<Device[]>('/devices')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  async function revoke(device: Session) {
+    try {
+      if (device.id === session.id) {
+        await post('/logout')
+        window.dispatchEvent(new Event('signed-out'))
+      } else if (confirm(`Revoke access for ${device.name}?`)) {
+        await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
+        refresh()
+      }
+    } catch (error) {
+      setError(errorText(error))
+    }
+  }
+  return (
+    <dialog ref={dialog} aria-labelledby="settings" onClose={close}>
+      <header className="flex">
+        <h2 id="settings">Settings</h2>
+        <button type="button" aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </header>
+      <h3>Devices</h3>
+      {devices.value?.map((device) => (
+        <div className="device flex" key={device.id}>
+          <div>
+            {device.name}
+            <small>
+              {device.id === session.id
+                ? 'This device'
+                : new Date(device.lastSeen).toLocaleString()}
+            </small>
+          </div>
+          {device.id !== session.id && (
+            <button type="button" onClick={() => revoke(device)}>
+              Revoke
+            </button>
+          )}
+        </div>
+      ))}
+      {(error || devices.error !== undefined) && (
+        <p role="alert">{error || errorText(devices.error)}</p>
+      )}
+      <button type="button" className="outline" onClick={() => revoke(session)}>
+        Sign out
+      </button>
+    </dialog>
+  )
+}

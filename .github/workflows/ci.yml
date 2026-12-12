@@ -21,6 +21,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node dist/talaria.js help
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run browser
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 15
