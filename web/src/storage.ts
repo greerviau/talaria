@@ -48,12 +48,20 @@ async function transaction<T>(
 export const savedSession = (): Promise<Session | undefined> =>
   transaction('inbox', (store) => store.get('session'), undefined, 'readonly')
 
-export function changeDevice(next?: Session) {
+// A response may arrive after another tab signed in or out. Compare and
+// update atomically. Null means the request started without a saved device.
+export function changeDevice(
+  next?: Session,
+  expected?: Session | null,
+): Promise<Session | undefined> {
   return transaction('inbox', (store, current) => {
+    if (expected !== undefined && current?.id !== expected?.id) return store.get('session')
     if (current && current.id !== next?.id) {
       store.clear()
       store.transaction.objectStore('outbox').clear()
-      store.transaction.objectStore('shares').clear()
+      // Shares arrive before authentication. Keep them through cookie expiry
+      // and clear them on an explicit sign-out.
+      if (!next && expected === undefined) store.transaction.objectStore('shares').clear()
     }
     if (next) store.put(next, 'session')
     else store.delete('session')

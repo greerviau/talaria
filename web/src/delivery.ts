@@ -5,14 +5,7 @@ export async function deliver(entry: Entry) {
   try {
     await post('/send', entry.message)
   } catch (error) {
-    if (
-      !(error instanceof RequestError) ||
-      error.status === 401 ||
-      error.status === 408 ||
-      error.status === 429 ||
-      error.status >= 500
-    )
-      throw error
+    if (!(error instanceof RequestError) || error.status === 401 || error.transient) throw error
     return error.message
   }
 }

@@ -40,6 +40,10 @@ export type Outgoing = {
 
 export class RequestError extends Error {
   status: number
+  get transient() {
+    return this.status === 408 || this.status === 429 || this.status >= 500
+  }
+
   constructor(status: number, message: string) {
     super(message)
     this.status = status
@@ -51,23 +55,25 @@ export function errorText(error: unknown) {
 }
 
 export async function api<T = void>(path: string, init: RequestInit = {}): Promise<T> {
+  return request<T>(path, init, path === '/login' ? undefined : await savedSession())
+}
+
+async function request<T>(path: string, init: RequestInit, device?: Session): Promise<T> {
   const response = await fetch(`/api${path}`, {
     cache: 'no-store',
     signal: AbortSignal.timeout(30000),
     ...init,
   })
   if (!response.ok) {
-    if (response.status === 401 && path !== '/login') {
-      await signOut()
-    }
+    if (response.status === 401 && device) await signOut(device)
     const body = await response.json().catch(() => ({}))
     throw new RequestError(response.status, body.error || response.statusText)
   }
   return response.status === 204 ? (undefined as T) : response.json()
 }
 
-export async function signOut() {
-  await changeDevice()
+export async function signOut(expected?: Session) {
+  if (await changeDevice(undefined, expected)) return
   const channel = new BroadcastChannel('talaria')
   channel.postMessage('signed-out')
   channel.close()
@@ -75,14 +81,15 @@ export async function signOut() {
 }
 
 export async function restore() {
+  const device = await savedSession()
   try {
-    const next = await api<Session>('/session', { signal: AbortSignal.timeout(5000) })
-    await changeDevice(next)
-    return next
+    const next = await request<Session>('/session', { signal: AbortSignal.timeout(5000) }, device)
+    return (await changeDevice(next, device ?? null)) ?? null
   } catch (error) {
-    if (error instanceof RequestError) throw error
-    const previous = await savedSession()
-    if (previous) return previous
+    if (error instanceof RequestError && error.status === 401) return (await savedSession()) ?? null
+    if (error instanceof RequestError && !error.transient) throw error
+    const current = await savedSession()
+    if (current) return current
     throw error
   }
 }
@@ -93,9 +100,9 @@ export async function read<T>(path: string): Promise<T> {
   if (!device) throw new Error('Sign in required')
   let value: T
   try {
-    value = await api<T>(path, { signal: AbortSignal.timeout(7000) })
+    value = await request<T>(path, { signal: AbortSignal.timeout(7000) }, device)
   } catch (error) {
-    if (error instanceof RequestError) {
+    if (error instanceof RequestError && !error.transient) {
       if (error.status === 404) await forgetChat(device.id, path)
       throw error
     }

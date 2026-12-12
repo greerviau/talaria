@@ -24,6 +24,10 @@ export const test = base.extend<{ server: RunningServer }>({
 
 export async function signIn(page: Page, server: RunningServer) {
   await page.goto(`http://127.0.0.1:${server.port}/`)
+  await login(page)
+}
+
+export async function login(page: Page) {
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('New conversation')).toBeVisible()

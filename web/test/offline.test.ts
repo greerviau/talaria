@@ -76,8 +76,33 @@ test('cache is available offline but an explicit revocation clears the device', 
   await expect(read('/devices')).rejects.toThrow('offline')
   fetch.mockResolvedValueOnce(Response.json({ error: 'Sign in required' }, { status: 401 }))
   await expect(read('/chats/c')).rejects.toThrow('Sign in required')
-  expect(changeDevice).toHaveBeenCalledExactlyOnceWith()
+  expect(changeDevice).toHaveBeenCalledExactlyOnceWith(undefined, device)
   expect(cached).toHaveBeenCalledExactlyOnceWith(device.id, '/chats/c')
+})
+
+test.each([408, 429, 503])(
+  'HTTP %i uses cached reads and leaves delivery queued',
+  async (status) => {
+    setup()
+      .mockResolvedValueOnce(new Response(null, { status }))
+      .mockResolvedValueOnce(new Response(null, { status }))
+      .mockResolvedValueOnce(Response.json(device))
+      .mockResolvedValueOnce(new Response(null, { status }))
+    vi.mocked(cached).mockResolvedValue({ id: 'c' })
+    await expect(restore()).resolves.toEqual(device)
+    await expect(read('/chats/c')).resolves.toEqual({ id: 'c' })
+    await expect(flush()).rejects.toMatchObject({ status })
+    expect(remove).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    expect(changeDevice).not.toHaveBeenCalled()
+  },
+)
+
+test('a forbidden request never falls back to a cached session or chat', async () => {
+  setup().mockResolvedValue(new Response(null, { status: 403 }))
+  await expect(restore()).rejects.toMatchObject({ status: 403 })
+  await expect(read('/chats/c')).rejects.toMatchObject({ status: 403 })
+  expect(cached).not.toHaveBeenCalled()
 })
 
 test('a shared link appears once and every file survives the draft', async () => {
