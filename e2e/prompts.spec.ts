@@ -34,6 +34,14 @@ test('a prompt can only be answered once across two open devices', async ({
     await page.getByRole('button', { name: 'Approve', exact: true }).click()
     await expect(other.locator('.prompt')).toHaveCount(0)
     expect(core.detail(chatId)?.state).toBe('working')
+    const answers = () =>
+      core.db
+        .prepare(
+          "SELECT payload FROM commands WHERE json_extract(payload,'$.type')='answer' ORDER BY rowid",
+        )
+        .all()
+        .map((r) => JSON.parse(String(r.payload)).answer)
+    expect(answers()).toEqual(['once'])
     core.receive('hermes', {
       id: randomUUID(),
       type: 'prompt',
@@ -47,6 +55,20 @@ test('a prompt can only be answered once across two open devices', async ({
     await other.getByRole('button', { name: 'Send answer' }).click()
     await expect(page.locator('.prompt')).toHaveCount(0)
     await expect.poll(() => core.detail(chatId)?.prompts).toEqual([])
+    expect(answers()).toEqual(['once', 'Wednesday'])
+    core.receive('hermes', {
+      id: randomUUID(),
+      type: 'prompt',
+      kind: 'clarify',
+      chatId,
+      requestId: randomUUID(),
+      text: 'Which days?',
+      options: ['Monday', 'Tuesday'],
+      multiSelect: true,
+    })
+    for (const name of ['Monday', 'Tuesday']) await page.getByRole('button', { name }).click()
+    await page.getByRole('button', { name: 'Send answer' }).click()
+    await expect.poll(answers).toEqual(['once', 'Wednesday', ['Monday', 'Tuesday']])
   } finally {
     await other.close()
   }

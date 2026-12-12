@@ -25,6 +25,7 @@ export type Pending = {
   requestId: string
   kind: 'approval' | 'clarify'
   text: string
+  multiSelect?: boolean
   options: string[]
 }
 export type Detail = Conversation & { messages: Message[]; prompts: Pending[] }

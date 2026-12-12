@@ -1,3 +1,5 @@
+import json
+
 from live_gateway import GatewayCase
 
 
@@ -25,28 +27,54 @@ class PromptTests(GatewayCase):
             await self.command(
                 "answer", choice, requestId=request, answer=choice, expect="error"
             )
+            await self.wait("expire", choice, requestId=request)
             await self.wait("complete", choice)
             result = "Usage:" if choice == "once" else "denied by user"
             self.assertIn(result, self.latest_tool())
 
-        for chat, question, answer in (
-            ("button", "CLARIFY", "blue"),
-            ("typed", "CLARIFY", "green"),
-            ("free", "CLARIFYOPEN", "yellow"),
+        for chat, question, answer, expected in (
+            ("button", "CLARIFY", "blue", "blue"),
+            ("typed", "CLARIFY", "green", "green"),
+            ("free", "CLARIFYOPEN", "yellow", "yellow"),
+            ("skip", "CLARIFY", " sKiP ", None),
+            ("skip-open", "CLARIFYOPEN", "skip", None),
+            ("multi", "CLARIFYMULTI", None, ["red", "blue"]),
+            ("multi-typed", "CLARIFYMULTI", "2 1", ["blue", "red"]),
+            ("multi-other", "CLARIFYMULTI", "green", ["green"]),
+            ("multi-skip", "CLARIFYMULTI", "skip", None),
         ):
             await self.command("inbound", chat, text=question)
             prompt = await self.wait("prompt", chat)
             self.assertEqual(prompt["kind"], "clarify")
             self.assertIn("Which color?", prompt["text"])
-            if chat == "free":
+            self.assertIs(prompt.get("multiSelect", False), question == "CLARIFYMULTI")
+            if question == "CLARIFYOPEN":
                 self.assertEqual(prompt["options"], [])
             else:
                 self.assertIn("blue", prompt["options"])
-            await self.command(
-                "answer", chat, requestId=prompt["requestId"], answer=answer
-            )
+            request = prompt["requestId"]
+            if chat == "multi":
+                answer = prompt["options"]
+                for invalid in ([], ["blue", "blue"], ["blue", "green"]):
+                    await self.command(
+                        "answer",
+                        chat,
+                        requestId=request,
+                        answer=invalid,
+                        expect="error",
+                    )
+            elif chat == "button":
+                await self.command(
+                    "answer", chat, requestId=request, answer=["blue"], expect="error"
+                )
+            await self.command("answer", chat, requestId=request, answer=answer)
+            await self.wait("expire", chat, requestId=request)
             await self.wait("complete", chat)
-            self.assertIn(answer, self.latest_tool())
+            response = json.loads(self.latest_tool())["responses"][0]
+            self.assertEqual(
+                response["status"], "skipped" if expected is None else "answered"
+            )
+            self.assertEqual(response["user_response"], expected)
 
         for chat, question in (
             ("stop", "CLARIFY"),

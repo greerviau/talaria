@@ -65,6 +65,8 @@ class Model(BaseHTTPRequestHandler):
             question = {"question": "Which color?"}
             if "CLARIFYOPEN" not in user:
                 question["choices"] = ["red", "blue"]
+            if "CLARIFYMULTI" in user:
+                question["multi_select"] = True
             call = tool_call("clarify", questions=[question])
         elif "SEND_TARGET" in user:
             output = ""

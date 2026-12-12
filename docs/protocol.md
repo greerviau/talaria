@@ -61,7 +61,11 @@ IDs, text, names and titles are strings. Flags are booleans and default to false
 
 A prompt's kind is `approval` or `clarify`. Text holds the full command or
 question. Options are an array of strings. For approval, send only the offered
-values from `once`, `deny`, `session` and `always`. Clarify also allows a typed reply.
+values from `once`, `deny`, `session` and `always`. Clarify also allows a typed reply. Set the optional boolean `multiSelect` on
+a clarify prompt to accept a nonempty array of distinct offered strings as
+the answer. A typed answer remains a string. Hermes interprets `skip` and
+numbered choices. A background approval stays open after a successful parent
+turn until the gateway expires it or receives an answer.
 
 A completed turn, pending prompt or proactive notice brings a conversation into
 Inbox. Interim updates and streamed edits never change attention state.

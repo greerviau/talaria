@@ -4,12 +4,13 @@ import { chatPath, errorText, type Pending, post, RequestError, refresh } from '
 
 export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) {
   const [more, setMore] = useState(false)
+  const [selected, select] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const { kind, options, requestId } = prompt
-  async function send(answer: string) {
-    if (busy || !answer.trim()) return
+  async function send(answer: string | string[]) {
+    if (busy || !(typeof answer === 'string' ? answer.trim() : answer.length)) return
     setBusy(true)
     setError('')
     try {
@@ -27,9 +28,21 @@ export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) 
       <button
         type="button"
         key={value}
-        onClick={() => send(value)}
+        aria-pressed={prompt.multiSelect ? selected.includes(value) : undefined}
+        onClick={() => {
+          if (!prompt.multiSelect) return void send(value)
+          select(
+            selected.includes(value)
+              ? selected.filter((item) => item !== value)
+              : [...selected, value],
+          )
+        }}
         disabled={busy}
-        className={kind === 'approval' && value === 'once' ? 'primary' : 'outline'}
+        className={
+          (kind === 'approval' && value === 'once') || selected.includes(value)
+            ? 'primary'
+            : 'outline'
+        }
       >
         {label}
       </button>
@@ -72,12 +85,13 @@ export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) 
             Question
           </div>
           <p>{prompt.text}</p>
+          {prompt.multiSelect && <p>Choose one or more options, or type an answer.</p>}
           <div className="choice">{Array.from(new Set(options), (option) => choice(option))}</div>
           <form
             className="bar"
             onSubmit={(event) => {
               event.preventDefault()
-              void send(text)
+              void send(text.trim() ? text : selected)
             }}
           >
             <input
@@ -92,7 +106,7 @@ export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) 
               type="submit"
               className="primary"
               aria-label="Send answer"
-              disabled={busy || !text.trim()}
+              disabled={busy || (!text.trim() && !selected.length)}
             >
               <ArrowUp size={22} />
             </button>

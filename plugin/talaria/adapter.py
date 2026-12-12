@@ -148,7 +148,7 @@ class TalariaAdapter(PromptMixin, BasePlatformAdapter):
     async def on_processing_complete(self, event, outcome):
         chat = event.source.thread_id or event.source.chat_id
         result = "stopped" if outcome == ProcessingOutcome.CANCELLED else outcome.value
-        self.retire_prompts(chat)
+        self.retire_prompts(chat, result)
         await self.link.emit("complete", chatId=chat, outcome=result)
         if previous := self.title_tasks.get(chat):
             previous.cancel()
