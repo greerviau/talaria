@@ -30,6 +30,7 @@ interface Prompt {
   requestId: string
   kind: 'approval' | 'clarify'
   text: string
+  multiSelect?: boolean
   options: string[]
 }
 
@@ -111,9 +112,16 @@ export class Core {
         }) as Message,
     )
     const prompts = this.all(
-      'SELECT request_id AS requestId,kind,text,options FROM pending WHERE chat_id=?',
+      'SELECT request_id AS requestId,kind,text,multi AS multiSelect,options FROM pending WHERE chat_id=?',
       chatId,
-    ).map((p) => ({ ...p, options: JSON.parse(String(p.options)) }) as Prompt)
+    ).map(
+      (p) =>
+        ({
+          ...p,
+          multiSelect: Boolean(p.multiSelect),
+          options: JSON.parse(String(p.options)),
+        }) as Prompt,
+    )
     return { ...summary(row), messages, prompts }
   }
 
@@ -350,30 +358,38 @@ export class Core {
   private resume(chatId: string) {
     const kind = this.waiting(chatId)
     if (kind) this.state(chatId, 'inbox', kind)
-    else this.state(chatId, 'working')
+    else if (this.chat(chatId)?.active) this.state(chatId, 'working')
+    else this.state(chatId, 'inbox', 'reply')
   }
 
   private expireAll(chatId: string) {
     this.run('UPDATE prompts SET expired=1 WHERE chat_id=? AND answer IS NULL', chatId)
   }
 
-  answer(chatId: string, requestId: string, answer: string) {
+  answer(chatId: string, requestId: string, answer: string | string[]) {
     if (!this.chat(chatId)) fail(404, 'Unknown conversation')
     const prompt = this.get(
-      'SELECT kind,options FROM pending WHERE chat_id=? AND request_id=?',
+      'SELECT kind,options,multi FROM pending WHERE chat_id=? AND request_id=?',
       chatId,
       requestId,
     )
     if (!prompt) fail(409, 'Prompt is no longer pending')
-    if (
-      !answer.trim() ||
-      (prompt.kind === 'approval' && !JSON.parse(String(prompt.options)).includes(answer))
-    )
+    const choices: string[] = JSON.parse(String(prompt.options))
+    if (Array.isArray(answer)) {
+      if (
+        prompt.kind !== 'clarify' ||
+        !prompt.multi ||
+        !answer.length ||
+        new Set(answer).size !== answer.length ||
+        answer.some((value) => !choices.includes(value))
+      )
+        fail(400, 'Invalid selection')
+    } else if (!answer.trim() || (prompt.kind === 'approval' && !choices.includes(answer)))
       fail(400, 'Invalid answer')
     this.write(chatId, () => {
       this.run(
         'UPDATE prompts SET answer=? WHERE chat_id=? AND request_id=?',
-        answer,
+        typeof answer === 'string' ? answer : JSON.stringify(answer),
         chatId,
         requestId,
       )
@@ -511,19 +527,24 @@ export class Core {
         break
       case 'complete':
         this.run('UPDATE conversations SET active=0 WHERE id=?', chatId)
-        this.expireAll(chatId)
-        this.state(chatId, 'inbox', event.outcome === 'success' ? 'reply' : event.outcome)
+        if (event.outcome !== 'success') this.expireAll(chatId)
+        this.state(
+          chatId,
+          'inbox',
+          this.waiting(chatId) ?? (event.outcome === 'success' ? 'reply' : event.outcome),
+        )
         break
       case 'prompt':
         if (
           !this.run(
-            `INSERT OR IGNORE INTO prompts(chat_id,request_id,kind,text,options)
-          VALUES (?,?,?,?,?)`,
+            `INSERT OR IGNORE INTO prompts(chat_id,request_id,kind,text,options,multi)
+          VALUES (?,?,?,?,?,?)`,
             chatId,
             event.requestId,
             event.kind,
             event.text,
             JSON.stringify(event.options),
+            Number(!!event.multiSelect),
           ).changes
         )
           fail(409, 'Duplicate prompt')

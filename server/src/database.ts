@@ -37,7 +37,7 @@ export function openDatabase(path: string) {
     CREATE INDEX IF NOT EXISTS by_message ON attachments(message_id);
     CREATE TABLE IF NOT EXISTS prompts (
       chat_id TEXT NOT NULL REFERENCES conversations ON DELETE CASCADE, request_id TEXT NOT NULL,
-      kind TEXT NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, answer TEXT, expired INTEGER DEFAULT 0,
+      kind TEXT NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, multi INTEGER NOT NULL DEFAULT 0, answer TEXT, expired INTEGER DEFAULT 0,
       PRIMARY KEY(chat_id, request_id)
     );
     CREATE TABLE IF NOT EXISTS devices (

@@ -56,6 +56,18 @@ class Model(BaseHTTPRequestHandler):
             output = '{"title": "Local test"}'
         elif messages[-1]["role"] == "tool":
             output = "Tool result: " + text(messages[-1])[:300]
+        elif "DANGER" in user:
+            output = ""
+            # The recursive flag requires approval. Help prints usage and exits.
+            call = tool_call("terminal", command="rm -r --help")
+        elif "CLARIFY" in user:
+            output = ""
+            question = {"question": "Which color?"}
+            if "CLARIFYOPEN" not in user:
+                question["choices"] = ["red", "blue"]
+            if "CLARIFYMULTI" in user:
+                question["multi_select"] = True
+            call = tool_call("clarify", questions=[question])
         elif "SEND_TARGET" in user:
             output = ""
             call = tool_call(

@@ -65,6 +65,7 @@ export const frame = z.discriminatedUnion('type', [
       text: required,
       kind: z.enum(['approval', 'clarify']),
       options: z.array(required),
+      multiSelect: z.boolean().optional(),
     })
     .refine(
       ({ kind, options }) =>

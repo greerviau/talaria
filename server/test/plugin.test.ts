@@ -486,3 +486,23 @@ test('reserves fresh IDs for offline handoffs and grouped notices', async () => 
   const thread = randomUUID()
   expect(await gateway.event({ type: 'open', newChatId: thread })).toBe(thread)
 })
+
+test('a pending background approval survives parent completion', async () => {
+  const core = await start()
+  const gateway = await plugin()
+  const { chatId } = core.send({ id: 'one', text: 'Start job' })
+  await gateway.command('inbound')
+  await gateway.event({
+    type: 'prompt',
+    chatId,
+    requestId: 'job',
+    kind: 'approval',
+    text: 'check',
+    options: ['deny'],
+  })
+  await gateway.event({ type: 'complete', chatId, outcome: 'success' })
+  expect(core.detail(chatId)?.prompts).toHaveLength(1)
+  core.answer(chatId, 'job', 'deny')
+  expect(await gateway.command('answer')).toMatchObject({ answer: 'deny' })
+  expect(core.detail(chatId)).toMatchObject({ state: 'inbox', active: false, prompts: [] })
+})

@@ -9,7 +9,10 @@ import { fail, identifier, MAX_FILES_BYTES, MAX_FRAME, sendInput } from './proto
 
 type ClientEnv = { Variables: { deviceId: string } }
 const login = z.strictObject({ password: z.string().min(1), name: identifier })
-const answer = z.strictObject({ requestId: identifier, answer: sendInput.shape.text })
+const answer = z.strictObject({
+  requestId: identifier,
+  answer: z.union([sendInput.shape.text, z.array(sendInput.shape.text)]),
+})
 const rename = z.strictObject({ title: sendInput.shape.text })
 const action = z.enum(['read', 'stop', 'done', 'reopen', 'rename', 'delete'])
 const image = /^image\/(?:jpeg|png|gif|webp|avif)$/
