@@ -36,6 +36,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       )
       starting.once('error', reject)
       starting.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+        socket.on('error', () => socket.destroy())
+        socket.once('finish', () => socket.destroy())
         const path = req.url?.split('?')[0]
         if (path === '/api/plugin') return plugin.upgrade(req, socket, head)
         socket.destroy()

@@ -1,7 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 
+export function words(text: string) {
+  return text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+}
+
 export function openDatabase(path: string) {
   const db = new DatabaseSync(path)
+  db.function('search_terms', { deterministic: true }, (value) => words(String(value)).join(' '))
   db.exec(`
     PRAGMA foreign_keys = ON;
     PRAGMA journal_mode = WAL;
@@ -11,7 +16,7 @@ export function openDatabase(path: string) {
     INSERT OR IGNORE INTO agents(id,name) VALUES ('hermes','Hermes');
     CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY, agent_id TEXT NOT NULL REFERENCES agents,
-      title TEXT, renamed INTEGER DEFAULT 0, notice_id TEXT,
+      title TEXT, renamed INTEGER DEFAULT 0, notice_id TEXT, active INTEGER NOT NULL DEFAULT 0,
       state TEXT NOT NULL CHECK(state IN ('working','inbox','done')),
       reason TEXT NOT NULL DEFAULT 'reply', unread INTEGER NOT NULL DEFAULT 0,
       last_activity INTEGER NOT NULL
@@ -52,21 +57,21 @@ export function openDatabase(path: string) {
 
     CREATE VIRTUAL TABLE IF NOT EXISTS message_index USING fts5(text,content='messages');
     CREATE TRIGGER IF NOT EXISTS message_insert AFTER INSERT ON messages BEGIN
-      INSERT INTO message_index(rowid,text) VALUES (new.rowid,new.text);
+      INSERT INTO message_index(rowid,text) VALUES (new.rowid,search_terms(new.text));
     END;
     CREATE TRIGGER IF NOT EXISTS message_delete AFTER DELETE ON messages BEGIN
-      INSERT INTO message_index(message_index,rowid,text) VALUES ('delete',old.rowid,old.text);
+      INSERT INTO message_index(message_index,rowid,text) VALUES ('delete',old.rowid,search_terms(old.text));
     END;
     CREATE TRIGGER IF NOT EXISTS message_edit AFTER UPDATE OF text ON messages BEGIN
-      INSERT INTO message_index(message_index,rowid,text) VALUES ('delete',old.rowid,old.text);
-      INSERT INTO message_index(rowid,text) VALUES (new.rowid,new.text);
+      INSERT INTO message_index(message_index,rowid,text) VALUES ('delete',old.rowid,search_terms(old.text));
+      INSERT INTO message_index(rowid,text) VALUES (new.rowid,search_terms(new.text));
     END;
 
     CREATE VIEW IF NOT EXISTS pending AS
       SELECT * FROM prompts WHERE answer IS NULL AND expired=0;
     CREATE VIEW IF NOT EXISTS summaries AS
       SELECT c.id, c.agent_id AS agentId, a.name AS agentName, a.photo IS NOT NULL AS hasPhoto,
-        c.state, c.reason, c.unread, c.last_activity AS lastActivity,
+        c.state, c.active, c.reason, c.unread, c.last_activity AS lastActivity,
         coalesce(c.title, (SELECT substr(trim(text),1,80) FROM messages
           WHERE chat_id=c.id AND trim(text)<>'' ORDER BY rowid LIMIT 1), 'New chat') AS title,
         coalesce((SELECT substr(text,1,200) FROM pending WHERE chat_id=c.id LIMIT 1),

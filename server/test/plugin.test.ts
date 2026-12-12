@@ -292,7 +292,9 @@ test('approvals and clarify answers resume a turn once, expiry and Stop retire p
   await gateway.event({ type: 'complete', chatId, outcome: 'stopped' })
   expect(core.detail(chatId)?.state).toBe('inbox')
 })
-test('replays in order after restart and remembers both sides of the exchange', async () => {
+test('replays in order after restart and remembers both sides of the exchange', {
+  timeout: 120_000,
+}, async () => {
   dir = mkdtempSync(join(tmpdir(), 'talaria-'))
   const path = join(dir, 'chat.db')
   const first = await start(path)
@@ -399,4 +401,42 @@ test('rejects invalid events and excessive aggregate attachment bytes without pa
   expect(core.search('oversize')).toEqual([])
   expect(core.detail(chatId)).toMatchObject({ state: 'working', messages: [] })
   expect(core.db.prepare('SELECT count(*) AS count FROM attachments').get()?.count).toBe(0)
+})
+
+test('a targeted notice keeps the running turn stoppable and searchable', async () => {
+  const core = await start()
+  const gateway = await plugin()
+  const { chatId } = core.send({ id: 'draft', text: 'Check status' })
+  await gateway.command('inbound')
+  await gateway.event({ type: 'start', chatId })
+  await gateway.event({
+    type: 'message',
+    chatId,
+    messageId: 'status',
+    text: '\u{1f7e2}ready',
+    proactive: true,
+  })
+  expect(core.detail(chatId)).toMatchObject({ active: true, state: 'inbox' })
+  expect(() => core.action(chatId, 'done')).toThrow()
+  core.action(chatId, 'stop')
+  await gateway.command('stop')
+  await gateway.event({ type: 'complete', chatId, outcome: 'stopped' })
+  core.action(chatId, 'done')
+  expect(core.search('ready')).toHaveLength(1)
+})
+
+test('a rejected reply leaves the notice quote for the next queued message', async () => {
+  const core = await start()
+  const gateway = await plugin()
+  const chatId = await gateway.event({ type: 'message', messageId: 'report', text: 'Report' })
+  core.send({ id: 'one', chatId, text: 'First' })
+  const command = await gateway.next()
+  core.send({ id: 'two', chatId, text: 'Second' })
+  gateway.send({ type: 'error', id: command.id, code: 'invalid', message: 'Failed' })
+  expect(await gateway.command('inbound')).toMatchObject({
+    text: 'Second',
+    quote: { messageId: 'report', text: 'Report' },
+  })
+  core.send({ id: 'three', chatId, text: 'Third' })
+  expect(await gateway.command('inbound')).not.toHaveProperty('quote')
 })

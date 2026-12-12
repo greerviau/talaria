@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SQLInputValue } from 'node:sqlite'
-import { openDatabase } from './database.ts'
+import { openDatabase, words } from './database.ts'
 import { decodeFiles, type Event, type File, fail, MAX_FRAME, sendInput } from './protocol.ts'
 
 export interface Conversation {
@@ -11,6 +11,7 @@ export interface Conversation {
   hasPhoto: boolean
   state: 'working' | 'inbox' | 'done'
   reason: 'reply' | 'approval' | 'clarify' | 'scheduled' | 'failure' | 'stopped'
+  active: boolean
   unread: boolean
   lastActivity: number
   snippet: string
@@ -48,7 +49,12 @@ type Action = 'read' | 'stop' | 'done' | 'reopen' | 'rename' | 'delete'
 type Input = { id: string; chatId?: string; text: string; files?: File[] }
 
 function summary(row: Record<string, unknown>): Conversation {
-  return { ...row, unread: Boolean(row.unread), hasPhoto: Boolean(row.hasPhoto) } as Conversation
+  return {
+    ...row,
+    active: Boolean(row.active),
+    unread: Boolean(row.unread),
+    hasPhoto: Boolean(row.hasPhoto),
+  } as Conversation
 }
 
 export class Core {
@@ -112,9 +118,9 @@ export class Core {
   }
 
   search(q: string): Hit[] {
-    const words = q.match(/[\p{L}\p{M}\p{N}]+/gu)
-    if (!words?.length) return []
-    const query = words.map((word) => `"${word}"`).join(' ')
+    const terms = words(q)
+    if (!terms.length) return []
+    const query = terms.map((word) => `"${word}"`).join(' ')
     return this.all(
       `SELECT s.*,m.text,m.id AS messageId FROM message_index f
       JOIN messages m ON m.rowid=f.rowid JOIN summaries s ON s.id=m.chat_id
@@ -167,7 +173,7 @@ export class Core {
 
   private chat(chatId: string) {
     return this.get(
-      'SELECT state,reason,unread,agent_id,notice_id FROM conversations WHERE id=?',
+      'SELECT state,reason,active,unread,agent_id,notice_id FROM conversations WHERE id=?',
       chatId,
     )
   }
@@ -267,7 +273,7 @@ export class Core {
 
   settle(agent: string, id: string, error?: string) {
     const row = this.get(
-      `SELECT q.chat_id FROM commands q JOIN conversations c ON c.id=q.chat_id
+      `SELECT q.chat_id,q.payload FROM commands q JOIN conversations c ON c.id=q.chat_id
       WHERE c.agent_id=? AND q.id=?`,
       agent,
       id,
@@ -280,8 +286,22 @@ export class Core {
     const chatId = String(row.chat_id)
     this.write(chatId, () => {
       this.run('DELETE FROM commands WHERE id=?', id)
+      const { quote } = JSON.parse(String(row.payload))
+      const next = this.get(
+        "SELECT id, payload FROM commands WHERE chat_id=? AND json_extract(payload,'$.type')='inbound' ORDER BY rowid LIMIT 1",
+        chatId,
+      )
+      if (quote) {
+        if (next) {
+          const payload = JSON.stringify({ ...JSON.parse(String(next.payload)), quote })
+          this.run('UPDATE commands SET payload=? WHERE id=?', payload, String(next.id))
+        } else this.run('UPDATE conversations SET notice_id=? WHERE id=?', quote.messageId, chatId)
+      }
       this.append(chatId, 'system', error)
-      if (this.chat(chatId)?.state === 'working') this.state(chatId, 'inbox', 'failure')
+      if (!next && !this.waiting(chatId)) {
+        this.run('UPDATE conversations SET active=0 WHERE id=?', chatId)
+        this.state(chatId, 'inbox', 'failure')
+      }
     })
   }
 
@@ -314,6 +334,7 @@ export class Core {
       if (quote) this.run('UPDATE conversations SET notice_id=NULL WHERE id=?', chatId)
       this.append(chatId, 'owner', text, files)
       this.enqueue(chatId, { type: 'inbound', text, files, quote })
+      this.run('UPDATE conversations SET active=1 WHERE id=?', chatId)
       this.state(chatId, 'working')
       this.run("INSERT INTO receipts(source,id,chat_id) VALUES ('owner',?,?)", id, chatId)
     })
@@ -380,13 +401,14 @@ export class Core {
             this.run('DELETE FROM conversations WHERE id=?', chatId)
             break
           case 'stop':
-            if (chat.state !== 'working' && !this.waiting(chatId)) fail(409, 'No running turn')
+            if (!chat.active && chat.state !== 'working' && !this.waiting(chatId))
+              fail(409, 'No running turn')
             this.expireAll(chatId)
             this.state(chatId, 'working')
             this.enqueue(chatId, { type: 'stop' })
             break
           case 'done':
-            if (chat.state !== 'inbox' || this.waiting(chatId))
+            if (chat.active || chat.state !== 'inbox' || this.waiting(chatId))
               fail(409, 'Cannot finish an active turn')
             this.state(chatId, 'done', chat.reason as Conversation['reason'])
             break
@@ -451,9 +473,11 @@ export class Core {
         this.run('UPDATE conversations SET title=? WHERE id=? AND renamed=0', event.title, chatId)
         break
       case 'start':
+        this.run('UPDATE conversations SET active=1 WHERE id=?', chatId)
         this.resume(chatId)
         break
       case 'complete':
+        this.run('UPDATE conversations SET active=0 WHERE id=?', chatId)
         this.expireAll(chatId)
         this.state(chatId, 'inbox', event.outcome === 'success' ? 'reply' : event.outcome)
         break
