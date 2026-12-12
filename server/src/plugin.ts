@@ -12,20 +12,29 @@ function authorized(req: IncomingMessage, secret?: string) {
   return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
-export function mountPlugin(core: Core, secret?: string) {
+export function mountPlugin(core: Core, secret?: string, paused = () => false) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME })
   const gateways = new Map<string, WebSocket>()
+
+  let instanceId: string | undefined
 
   function connect(ws: WebSocket) {
     let agent: string | undefined
     let inFlight: string | undefined
     let recovering: string | undefined
     let alive = true
+    let waiting: NodeJS.Timeout | undefined
     const handshake = setTimeout(() => ws.terminate(), 10_000)
     let unsubscribe: (() => void) | undefined
 
     function deliver() {
-      if (recovering || !agent || gateways.get(agent) !== ws || ws.readyState !== WebSocket.OPEN)
+      if (
+        paused() ||
+        recovering ||
+        !agent ||
+        gateways.get(agent) !== ws ||
+        ws.readyState !== WebSocket.OPEN
+      )
         return
       if (inFlight && core.db.prepare('SELECT 1 FROM commands WHERE id=?').get(inFlight)) return
       const command = core.nextCommand(agent)
@@ -46,6 +55,7 @@ export function mountPlugin(core: Core, secret?: string) {
     ws.on('close', () => {
       clearTimeout(handshake)
       clearInterval(timer)
+      clearInterval(waiting)
       unsubscribe?.()
       if (agent && gateways.get(agent) === ws) gateways.delete(agent)
     })
@@ -66,19 +76,40 @@ export function mountPlugin(core: Core, secret?: string) {
           if (!parsed.success) return ws.close(1008, 'Expected v1 hello')
           clearTimeout(handshake)
           agent = parsed.data.agent
-          core.register(agent, parsed.data.name)
-          ws.send(JSON.stringify({ type: 'ready', version: 1 }))
-          if (parsed.data.role === 'gateway') {
+          const gateway = parsed.data.role === 'gateway'
+          if (gateway) {
             gateways.get(agent)?.terminate()
             gateways.set(agent, ws)
-            const instance = parsed.data.instanceId
-            if (instance && !core.started(agent, instance)) recovering = instance
-            unsubscribe = core.onChange(deliver)
-            deliver()
+            if (agent === 'hermes') instanceId = parsed.data.instanceId
           }
+          // Authenticate during health checks, but do not release the gateway
+          // outbox or touch the database until the switch has committed.
+          const resume = () => {
+            if (paused() || !agent || ws.readyState !== WebSocket.OPEN) return
+            clearInterval(waiting)
+            waiting = undefined
+            core.register(agent, parsed.data.name)
+            ws.send(JSON.stringify({ type: 'ready', version: 1 }))
+            if (gateway) {
+              const instance = parsed.data.instanceId
+              if (instance && !core.started(agent, instance)) recovering = instance
+              unsubscribe = core.onChange(deliver)
+              deliver()
+            }
+          }
+          if (paused())
+            waiting = setInterval(() => {
+              try {
+                resume()
+              } catch {
+                ws.terminate()
+              }
+            }, 200)
+          else resume()
           return
         }
 
+        if (waiting || paused()) return ws.close(1012, 'Retry after update')
         const parsed = frame.safeParse(raw)
         if (!parsed.success) {
           const id = identifier.safeParse((raw as { id?: unknown } | null)?.id)
@@ -138,6 +169,7 @@ export function mountPlugin(core: Core, secret?: string) {
 
   return {
     upgrade,
+    gateway: () => (gateways.get('hermes')?.readyState === WebSocket.OPEN ? instanceId : undefined),
     close() {
       for (const ws of sockets.clients) ws.terminate()
       sockets.close()

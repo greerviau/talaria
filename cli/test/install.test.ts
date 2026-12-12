@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -395,4 +396,39 @@ test('removing the last indentless entry keeps the next setting and its comment'
   const removed = pluginConfig(yaml, false)
   expect(parse(removed).plugins).toEqual({ enabled: [], disabled: ['other'] })
   expect(removed).toContain('  disabled: [other] # keep\n')
+})
+
+test('a public key provisions an independent worker and path unit, retained trust survives manual updates', async () => {
+  const { io, host, unit, data } = fixture()
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const key = join(host.bundle, 'release.pub')
+  writeFileSync(key, privateKey.export({ format: 'pem', type: 'pkcs8' }))
+  await expect(install(io, host)).rejects.toThrow('public key')
+  const pem = publicKey.export({ format: 'pem', type: 'spki' })
+  writeFileSync(key, pem)
+  host.command.mockImplementation((...args) =>
+    args[0] === 'which' ? '/bin/hermes' : command(...args),
+  )
+  await install(io, host)
+  const watcher = unit.replace('talaria.service', 'talaria-update.path')
+  const worker = watcher.replace('.path', '.service')
+  expect(read(watcher)).toContain('PathExists=%h/.local/share/talaria/update.pending')
+  expect(read(worker)).toContain('updater/talaria.js" apply-update')
+  expect(read(join(data, 'updater/env'))).not.toContain('PASSWORD')
+  expect(host.command).toHaveBeenCalledWith(
+    'systemctl',
+    '--user',
+    'enable',
+    '--now',
+    'talaria-update.path',
+  )
+  rmSync(key)
+  await install(io, host)
+  expect(read(join(data, 'release.pub'))).toBe(pem)
+  const pending = join(data, 'update.pending')
+  writeFileSync(pending, '{}')
+  await expect(uninstall(io, host)).rejects.toThrow('active update')
+  rmSync(pending)
+  await uninstall(io, host)
+  for (const file of [watcher, worker, join(data, 'updater')]) expect(existsSync(file)).toBe(false)
 })

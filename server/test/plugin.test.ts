@@ -506,3 +506,35 @@ test('a pending background approval survives parent completion', async () => {
   expect(await gateway.command('answer')).toMatchObject({ answer: 'deny' })
   expect(core.detail(chatId)).toMatchObject({ state: 'inbox', active: false, prompts: [] })
 })
+
+test('cutover authenticates the gateway but holds its outbox until writes resume', async () => {
+  let paused = true
+  server = await startServer({ port: 0, secret, version: '1.2.3', paused: () => paused })
+  const url = `http://127.0.0.1:${server.port}/api/`
+  expect((await fetch(`${url}send`, { method: 'POST' })).status).toBe(503)
+  const ws = socket()
+  await once(ws, 'open')
+  const messages: string[] = []
+  ws.on('message', (data) => messages.push(JSON.parse(data.toString()).type))
+  ws.send(
+    JSON.stringify({
+      type: 'hello',
+      version: 1,
+      agent: 'hermes',
+      name: 'Hermes',
+      role: 'gateway',
+      instanceId: 'first',
+    }),
+  )
+  await expect
+    .poll(async () => await (await fetch(`${url}health`)).json())
+    .toMatchObject({ version: '1.2.3', gateway: 'first' })
+  expect(messages).toEqual([])
+  paused = false
+  await expect.poll(() => messages).toEqual(['ready'])
+  paused = true
+  ws.send(JSON.stringify({ type: 'restart', id: 'first' }))
+  await once(ws, 'close')
+  expect(messages).toEqual(['ready'])
+  expect(server.core.started('hermes', 'first')).toBe(false)
+})

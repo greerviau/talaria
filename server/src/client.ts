@@ -32,6 +32,7 @@ export function mountClient(
   core: Core,
   passwordHash: string,
   configure?: (app: Hono<ClientEnv>) => void,
+  paused = () => false,
 ) {
   const api = new Hono<ClientEnv>()
   const { db } = core
@@ -68,6 +69,7 @@ export function mountClient(
     async (c) => {
       const { password, name, pushEndpoint } = await json(c, login)
       const result = await check(password)
+      if (paused()) return c.json({ error: 'Talaria is restarting' }, 503)
       if (result === 'limited') {
         c.header('Retry-After', '60')
         return c.json({ error: 'Too many attempts. Try again in a minute.' }, 429)
@@ -86,7 +88,7 @@ export function mountClient(
   )
 
   api.use('/api/*', async (c, next) => {
-    const device = session(db, c.req.header())
+    const device = session(db, c.req.header(), !paused())
     if (!device) return c.json({ error: 'Sign in required' }, 401)
     if (c.req.path === '/api/session')
       c.header('Set-Cookie', sessionCookie(c.req.header(), device.token))
@@ -104,6 +106,7 @@ export function mountClient(
     if (c.req.raw.body) {
       // Recheck after a slow upload in case another device revoked this one.
       await c.req.arrayBuffer()
+      if (paused()) return c.json({ error: 'Talaria is restarting' }, 503)
       if (!session(db, c.req.header())) return c.json({ error: 'Sign in required' }, 401)
     }
     await next()

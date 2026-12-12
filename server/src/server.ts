@@ -15,6 +15,8 @@ export interface ServerOptions {
   secret?: string
   passwordHash?: string
   webRoot?: string
+  version?: string
+  paused?: () => boolean
 }
 
 export interface RunningServer {
@@ -28,8 +30,16 @@ export interface RunningServer {
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const app = new Hono()
   const core = new Core(options.dbPath ?? ':memory:')
-  const plugin = mountPlugin(core, options.secret)
-  app.get('/api/health', (c) => c.json({ ok: true, pid: process.pid }))
+  const paused = options.paused ?? (() => false)
+  const plugin = mountPlugin(core, options.secret, paused)
+  app.get('/api/health', (c) =>
+    c.json({ ok: true, pid: process.pid, version: options.version, gateway: plugin.gateway() }),
+  )
+  app.use('/api/*', async (c, next) => {
+    if (paused() && !(c.req.method === 'GET' && c.req.path === '/api/updates'))
+      return c.json({ error: 'Talaria is restarting. Retry shortly.' }, 503)
+    await next()
+  })
 
   let client: ReturnType<typeof mountClient> | undefined
   function dispose() {
@@ -39,8 +49,12 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   }
   try {
     if (options.passwordHash)
-      client = mountClient(app, core, options.passwordHash, (api) =>
-        mountPush(api, core, (id) => client?.visible(id) ?? false),
+      client = mountClient(
+        app,
+        core,
+        options.passwordHash,
+        (api) => mountPush(api, core, (id) => client?.visible(id) ?? false),
+        paused,
       )
     if (options.webRoot) mountWeb(app, options.webRoot)
     const server = await new Promise<ReturnType<typeof serve>>((resolve, reject) => {
@@ -52,7 +66,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         socket.on('error', () => socket.destroy())
         socket.once('finish', () => socket.destroy())
         const path = req.url?.split('?')[0]
-        if (path === '/api/live' && client) return client.upgrade(req, socket, head)
+        if (path === '/api/live' && client && !paused()) return client.upgrade(req, socket, head)
         if (path === '/api/plugin') return plugin.upgrade(req, socket, head)
         socket.destroy()
       })

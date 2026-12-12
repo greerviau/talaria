@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { startServer } from '@talaria/server'
 import { install, uninstall } from './install.ts'
 
-declare const TALARIA_VERSION: string
-export const version = typeof TALARIA_VERSION === 'string' ? TALARIA_VERSION : 'development'
+import { version } from './version.ts'
+import { applyUpdate, localHost } from './worker.ts'
 
 const USAGE = `Usage: talaria <command>
 
@@ -22,9 +24,15 @@ export interface Output {
 /** Runs one command and returns its exit code. */
 export async function run(args: string[], output: Output): Promise<number> {
   const [command, ...rest] = args
+  const data = process.env.TALARIA_DB && dirname(process.env.TALARIA_DB)
+  const home = process.env.TALARIA_HERMES_HOME
   switch (command) {
+    case 'apply-update':
+      if (!data || !home || !process.env.INVOCATION_ID || rest.length) return 2
+      await applyUpdate(localHost(data, home))
+      return 0
     case 'version':
-      output.out(version + '\n')
+      output.out(`${version}\n`)
       return 0
     case 'install':
     case 'uninstall':
@@ -43,6 +51,8 @@ export async function run(args: string[], output: Output): Promise<number> {
       const { values } = parseArgs({ args: rest, options: { port: { type: 'string' } } })
       const server = await startServer({
         port: Number(values.port ?? process.env.TALARIA_PORT ?? 7720),
+        version,
+        paused: data ? () => existsSync(join(data, 'cutover.json')) : undefined,
         dbPath: process.env.TALARIA_DB,
         secret: process.env.TALARIA_SECRET,
         passwordHash: process.env.TALARIA_PASSWORD_HASH,
