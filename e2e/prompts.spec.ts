@@ -1,0 +1,53 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { signIn, test } from './fixture.ts'
+
+test('a prompt can only be answered once across two open devices', async ({
+  page,
+  browser,
+  server,
+}) => {
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Review the cleanup job' })
+  const requestId = randomUUID()
+  core.receive('hermes', {
+    id: randomUUID(),
+    type: 'prompt',
+    kind: 'approval',
+    chatId,
+    requestId,
+    text: 'rm -r --help',
+    options: ['once', 'deny', 'session'],
+  })
+  const other = await browser.newPage()
+  try {
+    for (const device of [page, other]) {
+      await signIn(device, server)
+      await device.locator('.row.approval').click()
+      await expect(device.locator('.prompt pre')).toHaveText('rm -r --help')
+      await expect(device.locator('.finish')).toHaveCount(0)
+      await expect(device.getByRole('button', { name: 'Stop' })).toBeVisible()
+    }
+    await page.getByRole('button', { name: 'More' }).click()
+    await expect(page.getByText('Approve for session')).toBeVisible()
+    await expect(page.getByText('Always approve')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Approve', exact: true }).click()
+    await expect(other.locator('.prompt')).toHaveCount(0)
+    expect(core.detail(chatId)?.state).toBe('working')
+    core.receive('hermes', {
+      id: randomUUID(),
+      type: 'prompt',
+      kind: 'clarify',
+      chatId,
+      requestId: randomUUID(),
+      text: 'Choose a day',
+      options: ['Monday', 'Tuesday'],
+    })
+    await other.getByLabel('Answer', { exact: true }).fill('Wednesday')
+    await other.getByRole('button', { name: 'Send answer' }).click()
+    await expect(page.locator('.prompt')).toHaveCount(0)
+    await expect.poll(() => core.detail(chatId)?.prompts).toEqual([])
+  } finally {
+    await other.close()
+  }
+})

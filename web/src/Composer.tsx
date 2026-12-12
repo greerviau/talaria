@@ -3,13 +3,14 @@ import { useId, useRef, useState } from 'react'
 import { encodeFile, errorText, post, refresh } from './api.ts'
 
 type ComposerProps = {
+  waiting?: boolean
   chatId?: string
   agent?: string
   onStop?: () => void
   onSent: () => void
 }
 
-export function Composer({ chatId, agent, onStop, onSent }: ComposerProps) {
+export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerProps) {
   const id = useId()
   const picker = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<{ key: string; file: File }[]>([])
@@ -18,7 +19,7 @@ export function Composer({ chatId, agent, onStop, onSent }: ComposerProps) {
   const [error, setError] = useState('')
   const attempt = useRef<{ text: string; files: typeof files; id: string } | null>(null)
   async function send() {
-    if (busy || !(text.trim() || files.length)) return
+    if (waiting || busy || !(text.trim() || files.length)) return
     setBusy(true)
     setError('')
     try {
@@ -55,7 +56,9 @@ export function Composer({ chatId, agent, onStop, onSent }: ComposerProps) {
       }}
     >
       <div className="tools">
-        <label htmlFor={id}>{agent ? `Reply to ${agent}` : 'New conversation'}</label>
+        <label htmlFor={id}>
+          {waiting ? 'Waiting for your answer' : agent ? `Reply to ${agent}` : 'New conversation'}
+        </label>
         {onStop && (
           <button type="button" className="outline" onClick={onStop}>
             <Square size={15} fill="currentColor" />
@@ -63,69 +66,71 @@ export function Composer({ chatId, agent, onStop, onSent }: ComposerProps) {
           </button>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="attachments">
-        {files.map(({ file, key }) => (
+      <div hidden={waiting}>
+        {error && <p role="alert">{error}</p>}
+        <div className="attachments">
+          {files.map(({ file, key }) => (
+            <button
+              className="remove"
+              type="button"
+              disabled={busy}
+              key={key}
+              aria-label={`Remove ${file.name}`}
+              onClick={() => setFiles(files.filter((item) => item.key !== key))}
+            >
+              {file.name}
+              <X size={16} />
+            </button>
+          ))}
+        </div>
+        <div className="bar">
           <button
-            className="remove"
             type="button"
+            aria-label="Attach file"
             disabled={busy}
-            key={key}
-            aria-label={`Remove ${file.name}`}
-            onClick={() => setFiles(files.filter((item) => item.key !== key))}
+            onClick={() => picker.current?.click()}
           >
-            {file.name}
-            <X size={16} />
+            <Paperclip size={22} />
           </button>
-        ))}
-      </div>
-      <div className="bar">
-        <button
-          type="button"
-          aria-label="Attach file"
-          disabled={busy}
-          onClick={() => picker.current?.click()}
-        >
-          <Paperclip size={22} />
-        </button>
-        <input
-          hidden
-          type="file"
-          multiple
-          ref={picker}
-          onChange={(event) => {
-            setFiles([
-              ...files,
-              ...Array.from(event.target.files ?? [], (file) => ({
-                key: crypto.randomUUID(),
-                file,
-              })),
-            ])
-            event.target.value = ''
-          }}
-        />
-        <textarea
-          id={id}
-          rows={1}
-          autoComplete="off"
-          readOnly={busy}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault()
-              void send()
-            }
-          }}
-        />
-        <button
-          className="primary"
-          type="submit"
-          aria-label="Send message"
-          disabled={busy || (!text.trim() && !files.length)}
-        >
-          <ArrowUp size={22} />
-        </button>
+          <input
+            hidden
+            type="file"
+            multiple
+            ref={picker}
+            onChange={(event) => {
+              setFiles([
+                ...files,
+                ...Array.from(event.target.files ?? [], (file) => ({
+                  key: crypto.randomUUID(),
+                  file,
+                })),
+              ])
+              event.target.value = ''
+            }}
+          />
+          <textarea
+            id={id}
+            rows={1}
+            autoComplete="off"
+            readOnly={busy}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                void send()
+              }
+            }}
+          />
+          <button
+            className="primary"
+            type="submit"
+            aria-label="Send message"
+            disabled={busy || (!text.trim() && !files.length)}
+          >
+            <ArrowUp size={22} />
+          </button>
+        </div>
       </div>
     </form>
   )

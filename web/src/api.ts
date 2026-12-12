@@ -21,7 +21,13 @@ export type Message = {
   created: number
   files: { id: string; name: string; mime: string; size: number }[]
 }
-export type Detail = Conversation & { messages: Message[] }
+export type Pending = {
+  requestId: string
+  kind: 'approval' | 'clarify'
+  text: string
+  options: string[]
+}
+export type Detail = Conversation & { messages: Message[]; prompts: Pending[] }
 export type Hit = { chat: Conversation; text: string; messageId: string }
 export type Outgoing = {
   id: string

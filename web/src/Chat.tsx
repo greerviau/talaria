@@ -6,6 +6,7 @@ import { api, chatPath, type Detail, errorText, type Message, post, refresh } fr
 import { Composer } from './Composer.tsx'
 import { Time } from './Inbox.tsx'
 import { useResource } from './live.ts'
+import { Prompt } from './Prompt.tsx'
 
 const plugins = [remarkGfm]
 const components = {
@@ -153,6 +154,9 @@ function Transcript({
             </div>
           )
         })}
+        {chat.prompts.map((prompt) => (
+          <Prompt key={prompt.requestId} chatId={chat.id} prompt={prompt} />
+        ))}
       </div>
     </div>
   )
@@ -188,7 +192,8 @@ export function Chat({ id, messageId, close, visible }: ChatProps) {
       refresh()
     }
   }
-  const working = chat?.active || chat?.state === 'working'
+  const waiting = !!chat?.prompts.length
+  const working = waiting || chat?.active || chat?.state === 'working'
   const done = chat?.state === 'done'
   return (
     <section className="detail" aria-label="Conversation">
@@ -252,6 +257,7 @@ export function Chat({ id, messageId, close, visible }: ChatProps) {
         <>
           <Transcript chat={chat} messageId={messageId} follow={follow} fail={fail} />
           <Composer
+            waiting={waiting}
             chatId={id}
             agent={chat.agentName}
             onStop={working ? () => act('stop') : undefined}

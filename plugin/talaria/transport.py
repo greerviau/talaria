@@ -76,18 +76,28 @@ class Link:
         self.worker.shutdown(wait=False)
         self.tasks.clear()
 
-    async def emit(self, event_type, *, wait=True, **fields):
+    def queue(self, event_type, **fields):
         key = uuid4().hex
         frame = json.dumps(
             {"type": event_type, "id": key, **fields}, ensure_ascii=False
         )
         if len(frame.encode()) > MAX_FRAME:
             raise Rejected("Message exceeds Talaria's frame limit")
+        committed = self._storage(self.outbox.append, key, frame)
+
+        def wake(done):
+            if not done.cancelled() and done.exception():
+                log.error("Failed to persist Talaria event %s", key)
+            self.wake.set()
+
+        committed.add_done_callback(wake)
+        return key, committed
+
+    async def emit(self, event_type, *, wait=True, **fields):
+        key, committed = self.queue(event_type, **fields)
         if wait:
             future = self.waiters[key] = asyncio.get_running_loop().create_future()
         try:
-            committed = self._storage(self.outbox.append, key, frame)
-            committed.add_done_callback(lambda _: self.wake.set())
             await asyncio.shield(committed)
             if not wait:
                 return

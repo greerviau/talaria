@@ -12,6 +12,7 @@ from gateway.platforms.event import MessageEvent, ProcessingOutcome
 from gateway.platforms.send_targets import StandaloneSendPolicy, parse_nonempty
 
 from .files import encode_files, receive_files
+from .prompts import PromptMixin
 from .protocol import DEFAULT_URL
 from .transport import Link, Rejected
 
@@ -43,7 +44,7 @@ def _target(chat_id, metadata):
     return (metadata or {}).get("thread_id") or chat_id
 
 
-class TalariaAdapter(BasePlatformAdapter):
+class TalariaAdapter(PromptMixin, BasePlatformAdapter):
     MAX_MESSAGE_LENGTH = 1_000_000
     splits_long_messages = True
     supports_code_blocks = True
@@ -111,6 +112,8 @@ class TalariaAdapter(BasePlatformAdapter):
         while getattr(self.gateway_runner, "_startup_restore_in_progress", False):
             await asyncio.sleep(0.1)
         chat = command["chatId"]
+        if command["type"] == "answer":
+            return self.answer(command)
         if command["type"] not in ("inbound", "stop"):
             raise Rejected("Unsupported command")
         quote = command.get("quote", {})
@@ -145,6 +148,7 @@ class TalariaAdapter(BasePlatformAdapter):
     async def on_processing_complete(self, event, outcome):
         chat = event.source.thread_id or event.source.chat_id
         result = "stopped" if outcome == ProcessingOutcome.CANCELLED else outcome.value
+        self.retire_prompts(chat)
         await self.link.emit("complete", chatId=chat, outcome=result)
         if previous := self.title_tasks.get(chat):
             previous.cancel()
