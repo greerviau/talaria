@@ -41,8 +41,7 @@ export function newer(candidate: string, current: string): boolean {
   return false
 }
 
-export function compatible(manifest: Manifest): boolean {
-  const runtime = process.versions.node
+export function compatible(manifest: Manifest, runtime = process.versions.node): boolean {
   return (
     manifest.node === nodeRange &&
     runtime.startsWith('22.') &&

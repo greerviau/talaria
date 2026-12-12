@@ -40,8 +40,8 @@ git rev-parse HEAD
 ```
 
 Check that the verified version and commit match the tag and HEAD. The
-signer checks the working tree, tag and server version. It cannot tell if
-the tests ran or if you reused web assets from an earlier build.
+signer rebuilds the server, web app and plugin from the tagged checkout.
+It checks the working tree, tag and server version. Run the tests separately.
 
 Verification checks the signature on `manifest.json` with `manifest.sig`,
 checks the SHA-256 digest of `talaria.json.gz` before decompression and stages

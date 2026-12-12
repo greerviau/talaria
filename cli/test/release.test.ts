@@ -165,7 +165,7 @@ test('rejects malformed or conflicting files before staging any data', async () 
     [['web/logo', { symlink: '../' }]],
     [['talaria.js', '']],
     [['web/index.html/asset', '']],
-    Array(4097).fill(['web/file', '']),
+    Array.from({ length: 4097 }, (_, i) => [`web/file${i}`, '']),
   ]) {
     const bundle = gzipSync(JSON.stringify([...files, ...extra]))
     assets['talaria.json.gz'] = bundle
@@ -232,6 +232,14 @@ esac
 `,
     { mode: 0o700 },
   )
+  writeFileSync(
+    join(root, 'npm'),
+    `#!/bin/sh
+test "$*" = "run build" || exit 1
+echo 'fresh' > dist/web/index.html
+`,
+    { mode: 0o700 },
+  )
   const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, DIRTY: '', TAG: info.commit }
   const run = (...args: string[]) =>
     execFileSync(process.execPath, ['scripts/release.mjs', ...args], {
@@ -243,6 +251,7 @@ esac
   const create = () => run('create', join(keys, 'release.key'), 'notes', 'out')
   expect(() => run('keygen', 'keys')).toThrow('outside')
   run('keygen', keys)
+  expect(statSync(keys).mode & 0o777).toBe(0o700)
   expect(statSync(join(keys, 'release.key')).mode & 0o777).toBe(0o600)
   expect(() => run('keygen', keys)).toThrow('EEXIST')
   env.DIRTY = ' M file'
@@ -251,7 +260,10 @@ esac
   env.TAG = '9'.repeat(40)
   expect(create).toThrow('HEAD must match')
   env.TAG = info.commit
+  expect(() => run('create', 'notes', 'notes', 'out')).toThrow('outside')
   create()
+  const signed = JSON.parse(gunzipSync(readFileSync(join(root, 'out/talaria.json.gz'))).toString())
+  expect(signed).toContainEqual(['web/index.html', Buffer.from('fresh\n').toString('base64')])
   expect(run('verify', join(keys, 'release.pub'), 'out')).toContain(
     `Verified v${info.version} at ${info.commit}`,
   )
@@ -259,4 +271,17 @@ esac
   expect(() => run('verify', join(keys, 'release.pub'), 'out')).toThrow('bundle digest')
   writeFileSync(join(dist, 'talaria.js'), "console.log('0.0.0')")
   expect(create).toThrow('Rebuild dist')
+}, 120000)
+
+test('runtime, signing key and manifest size limits', () => {
+  const { manifest, dist } = fixture()
+  expect(compatible(manifest, '22.17.9')).toBe(false)
+  expect(compatible(manifest, '23.0.0')).toBe(false)
+  expect(compatible(manifest, '22.18.0')).toBe(true)
+  expect(() =>
+    signRelease(dist, info, generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey),
+  ).toThrow('Ed25519')
+  expect(() => signRelease(dist, { ...info, notes: 'x'.repeat(65536) }, privateKey)).toThrow(
+    'too large',
+  )
 })

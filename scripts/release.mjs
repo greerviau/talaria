@@ -49,6 +49,16 @@ function create(key, notesFile, output) {
   const commit = git('rev-parse', 'HEAD')
   if (git('rev-parse', '--verify', `refs/tags/v${version}^{commit}`) !== commit)
     throw new Error(`HEAD must match the v${version} tag`)
+  outsideRepo(realpathSync(key))
+  // Rebuild all three components before signing. The version alone cannot
+  // distinguish stale output from another checkout of the same version.
+  execFileSync('npm', ['run', 'build'], { cwd: repo, stdio: 'inherit' })
+  if (
+    git('status', '--porcelain', '--untracked-files=all') ||
+    git('rev-parse', 'HEAD') !== commit ||
+    git('rev-parse', '--verify', `refs/tags/v${version}^{commit}`) !== commit
+  )
+    throw new Error('Sources changed during the release build')
   const dist = join(repo, 'dist')
   const server = join(dist, 'talaria.js')
   if (
@@ -57,7 +67,6 @@ function create(key, notesFile, output) {
     execFileSync(process.execPath, [server, 'version'], { encoding: 'utf8' }).trim() !== version
   )
     throw new Error(`Rebuild dist for v${version}`)
-  outsideRepo(realpathSync(key))
   const notes = readFileSync(notesFile, 'utf8')
   const { assets } = signRelease(
     dist,
