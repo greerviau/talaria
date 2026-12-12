@@ -199,7 +199,8 @@ async function apply(installing: boolean, io: typeof output, host: typeof runtim
   const secret = TALARIA_SECRET || randomBytes(32).toString('hex')
   const hash = TALARIA_PASSWORD_HASH || (await hashPassword(ask('New Talaria password', true)))
   const purge =
-    !installing && /^y(es)?$/i.test(ask('Delete conversations, devices and credentials? [y/N]'))
+    !installing &&
+    /^y(es)?$/i.test(ask('Delete conversations, queued messages, devices and credentials? [y/N]'))
   const config = pluginConfig(read(p.config), installing)
   const dotenv = pluginEnv(read(p.dotenv), installing ? secret : undefined)
   const systemctl = (...args: string[]) => command('systemctl', '--user', ...args)
@@ -249,7 +250,19 @@ TALARIA_PORT=7720
     } else {
       for (const path of [p.app, p.plugin, p.unit]) changes.replace(path)
       if (purge) {
-        for (const path of [p.env, ...database]) changes.replace(path)
+        const directory = join(p.hermes, 'talaria')
+        if (lstatSync(directory, { throwIfNoEntry: false })?.isSymbolicLink())
+          throw new Error('Refusing to purge a linked gateway outbox')
+        const outbox = join(directory, 'outbox.db')
+        for (const path of [
+          p.env,
+          ...database,
+          outbox,
+          `${outbox}-journal`,
+          `${outbox}-wal`,
+          `${outbox}-shm`,
+        ])
+          changes.replace(path)
       }
     }
     changes.file(p.config, config)

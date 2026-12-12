@@ -50,6 +50,6 @@ To remove the service and plugin, run the following command.
 node dist/talaria.js uninstall
 ```
 
-Press Enter to keep conversations, signed-in devices and credentials for a future install. Answer `yes` to delete them. Uninstall leaves user lingering and Tailscale Serve settings in place.
+Press Enter to keep conversations, queued deliveries, signed-in devices and credentials for a future install. Answer `yes` to delete them, including the plugin's pending deliveries in `HERMES_HOME/talaria/outbox.db`. Uninstall leaves user lingering and Tailscale Serve settings in place.
 
 If Hermes refuses the restart, the service and plugin stay removed. When the gateway can restart, run the command in the warning with the same `HERMES_HOME`.
