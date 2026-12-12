@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
-import { api, errorText, type Session } from './api.ts'
+import { errorText, restore, type Session } from './api.ts'
 import { Chat } from './Chat.tsx'
 import { Inbox } from './Inbox.tsx'
 import { useLive } from './live.ts'
+import { Outbox } from './Outbox.tsx'
 import './app.css'
 
 function route() {
@@ -21,6 +22,12 @@ function Mailbox({ session }: { session: Session }) {
   const [visible, setVisible] = useState(!document.hidden)
   useLive(visible && !settings ? id : null)
   useEffect(() => {
+    // Give a notification deep link the same Back destination as a list tap.
+    if (route().id && !history.state?.fromList && history.length === 1) {
+      const path = location.pathname
+      history.replaceState({}, '', '/')
+      history.pushState({ fromList: true }, '', path)
+    }
     const pop = () => setRoute(route())
     const change = () => setVisible(!document.hidden)
     window.addEventListener('popstate', pop)
@@ -51,43 +58,61 @@ function Mailbox({ session }: { session: Session }) {
     setRoute(route())
   }
   return (
-    <main className={id ? 'opened' : ''}>
-      <Inbox
-        selected={id}
-        open={open}
-        closeChat={closeChat}
-        searching={searching}
-        search={search}
-        settings={() => setSettings(true)}
-      />
-      {id ? (
-        <Chat
-          key={id}
-          id={id}
-          messageId={messageId}
-          close={closeChat}
-          visible={visible && !settings}
+    <>
+      <Outbox device={session.id} />
+      <main className={id ? 'opened' : ''}>
+        <Inbox
+          selected={id}
+          open={open}
+          closeChat={closeChat}
+          searching={searching}
+          search={search}
+          settings={() => setSettings(true)}
         />
-      ) : (
-        <section className="detail">
-          <p className="empty">Open a conversation to read it here.</p>
-        </section>
-      )}
-      {settings && <Settings session={session} close={() => setSettings(false)} />}
-    </main>
+        {id ? (
+          <Chat
+            key={id}
+            id={id}
+            messageId={messageId}
+            close={closeChat}
+            visible={visible && !settings}
+          />
+        ) : (
+          <section className="detail">
+            <p className="empty">Open a conversation to read it here.</p>
+          </section>
+        )}
+        {settings && <Settings session={session} close={() => setSettings(false)} />}
+      </main>
+    </>
   )
 }
 
 export function App() {
   const [session, setSession] = useState<Session | null>()
   const [error, setError] = useState('')
+  const [update, setUpdate] = useState(false)
+  const [installFailed, setInstallFailed] = useState(false)
   useEffect(() => {
     const logout = () => setSession(null)
     window.addEventListener('signed-out', logout)
-    api<Session>('/session')
+    const channel = new BroadcastChannel('talaria')
+    channel.onmessage = (event) => {
+      if (event.data === 'signed-out') logout()
+    }
+    const updated = () => setUpdate(true)
+    const failed = () => setInstallFailed(true)
+    window.addEventListener('app-update', updated)
+    window.addEventListener('install-failed', failed)
+    restore()
       .then(setSession)
       .catch((error) => setError(errorText(error)))
-    return () => window.removeEventListener('signed-out', logout)
+    return () => {
+      channel.close()
+      window.removeEventListener('signed-out', logout)
+      window.removeEventListener('app-update', updated)
+      window.removeEventListener('install-failed', failed)
+    }
   }, [])
   if (session === undefined)
     return (
@@ -100,5 +125,17 @@ export function App() {
         </div>
       )
     )
-  return session ? <Mailbox session={session} /> : <Login onLogin={setSession} />
+  return (
+    <>
+      {(update || installFailed) && (
+        <div className="notice">
+          {update ? 'Update available' : 'Offline installation failed'}
+          <button type="button" onClick={() => location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
+      {session ? <Mailbox session={session} /> : <Login onLogin={setSession} />}
+    </>
+  )
 }

@@ -1,3 +1,4 @@
+import { cached, changeDevice, forgetChat, remember, savedSession } from './storage.ts'
 export type Device = { id: string; name: string; lastSeen: number }
 export type Session = Pick<Device, 'id' | 'name'>
 export type Conversation = {
@@ -57,12 +58,53 @@ export async function api<T = void>(path: string, init: RequestInit = {}): Promi
   })
   if (!response.ok) {
     if (response.status === 401 && path !== '/login') {
-      window.dispatchEvent(new Event('signed-out'))
+      await signOut()
     }
     const body = await response.json().catch(() => ({}))
     throw new RequestError(response.status, body.error || response.statusText)
   }
   return response.status === 204 ? (undefined as T) : response.json()
+}
+
+export async function signOut() {
+  await changeDevice()
+  const channel = new BroadcastChannel('talaria')
+  channel.postMessage('signed-out')
+  channel.close()
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('signed-out'))
+}
+
+export async function restore() {
+  try {
+    const next = await api<Session>('/session', { signal: AbortSignal.timeout(5000) })
+    await changeDevice(next)
+    return next
+  } catch (error) {
+    if (error instanceof RequestError) throw error
+    const previous = await savedSession()
+    if (previous) return previous
+    throw error
+  }
+}
+
+export async function read<T>(path: string): Promise<T> {
+  if (!/^\/chats(?:\/[^/]+)?$/.test(path)) return api<T>(path)
+  const device = await savedSession()
+  if (!device) throw new Error('Sign in required')
+  let value: T
+  try {
+    value = await api<T>(path, { signal: AbortSignal.timeout(7000) })
+  } catch (error) {
+    if (error instanceof RequestError) {
+      if (error.status === 404) await forgetChat(device.id, path)
+      throw error
+    }
+    const previous = await cached<T>(device.id, path)
+    if (previous) return previous
+    throw new Error('No offline copy. Reconnect to load this conversation.')
+  }
+  await remember(device.id, path, value)
+  return value
 }
 
 export function post<T = void>(path: string, body: unknown = {}) {

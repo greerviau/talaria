@@ -10,6 +10,7 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   await signIn(page, server)
   await capture(page, 'When does the backup run?')
   const { core } = server
+  await expect.poll(() => core.list()).toHaveLength(1)
   const [chat] = core.list()
   if (!chat) throw new Error('Missing capture')
   const chatId = chat.id

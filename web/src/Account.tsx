@@ -1,7 +1,8 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, type Device, errorText, post, refresh, type Session } from './api.ts'
+import { api, type Device, errorText, post, refresh, type Session, signOut } from './api.ts'
 import { useResource } from './live.ts'
+import { changeDevice } from './storage.ts'
 
 export function Wordmark() {
   return <span className="wordmark" role="img" aria-label="Talaria" />
@@ -24,7 +25,9 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
           setBusy(true)
           const form = new FormData(event.currentTarget)
           try {
-            onLogin(await post<Session>('/login', Object.fromEntries(form)))
+            const session = await post<Session>('/login', Object.fromEntries(form))
+            await changeDevice(session)
+            onLogin(session)
           } catch (error) {
             setError(errorText(error))
             setBusy(false)
@@ -60,7 +63,7 @@ export function Settings({ session, close }: { session: Session; close: () => vo
     try {
       if (device.id === session.id) {
         await post('/logout')
-        window.dispatchEvent(new Event('signed-out'))
+        await signOut()
       } else if (confirm(`Revoke access for ${device.name}?`)) {
         await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
         refresh()

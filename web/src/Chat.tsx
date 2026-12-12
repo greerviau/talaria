@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, Ellipsis, FileText, Reply } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { api, chatPath, type Detail, errorText, type Message, post, refresh } from './api.ts'
@@ -18,6 +18,14 @@ const components = {
     </a>
   ),
 }
+
+const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
+  return (
+    <Markdown remarkPlugins={plugins} components={components}>
+      {text}
+    </Markdown>
+  )
+})
 
 export function Files({ files }: Pick<Message, 'files'>) {
   return files.map((file) => {
@@ -144,9 +152,7 @@ function Transcript({
                     </div>
                   )}
                   <div className={streaming ? 'streaming' : undefined}>
-                    <Markdown remarkPlugins={plugins} components={components}>
-                      {message.text}
-                    </Markdown>
+                    <MarkdownText text={message.text} />
                   </div>
                   <Files files={message.files} />
                 </>
@@ -172,9 +178,15 @@ export function Chat({ id, messageId, close, visible }: ChatProps) {
   const follow = useRef(true)
   useEffect(() => {
     if (!visible || !chat?.unread) return
-    post(`${path}/read`)
-      .then(refresh)
-      .catch((error) => fail(errorText(error)))
+    function mark() {
+      if (navigator.onLine)
+        void post(`${path}/read`)
+          .then(refresh)
+          .catch(() => {})
+    }
+    mark()
+    window.addEventListener('online', mark)
+    return () => window.removeEventListener('online', mark)
   }, [path, chat?.unread, visible])
   async function act(action: 'stop' | 'done' | 'reopen' | 'rename' | 'delete') {
     setMenu(false)

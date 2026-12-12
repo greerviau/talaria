@@ -1,6 +1,8 @@
 import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
-import { encodeFile, errorText, post, refresh } from './api.ts'
+import { useEffect, useId, useRef, useState } from 'react'
+import { encodeFile, errorText } from './api.ts'
+import { wake } from './Outbox.tsx'
+import { enqueue, savedSession, takeDraft } from './storage.ts'
 
 type ComposerProps = {
   waiting?: boolean
@@ -17,7 +19,24 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const attempt = useRef<{ text: string; files: typeof files; id: string } | null>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (chatId) return
+    const params = new URLSearchParams(location.search)
+    const share = params.get('share')
+    if (!share && !params.has('new')) return
+    input.current?.focus()
+    history.replaceState({}, '', '/')
+    if (share)
+      takeDraft(share)
+        .then((draft) => {
+          if (!draft || Date.now() - draft.created > 3600000)
+            throw new Error('Shared draft expired. Share it again.')
+          setText(draft.text)
+          setFiles(draft.files.map((file) => ({ file, key: crypto.randomUUID() })))
+        })
+        .catch((error) => setError(errorText(error)))
+  }, [chatId])
   async function send() {
     if (waiting || busy || !(text.trim() || files.length)) return
     setBusy(true)
@@ -26,21 +45,19 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
       if (files.reduce((sum, { file }) => sum + file.size, 0) > 20 * 1024 * 1024) {
         throw new Error('Attachments must total 20 MB or less.')
       }
-      if (!attempt.current || attempt.current.text !== text || attempt.current.files !== files) {
-        attempt.current = { text, files, id: crypto.randomUUID() }
-      }
       const message = {
-        id: attempt.current.id,
+        id: crypto.randomUUID(),
         chatId,
         text,
         files: await Promise.all(files.map(({ file }) => encodeFile(file))),
       }
-      await post('/send', message)
-      attempt.current = null
+      const device = await savedSession()
+      if (!device) throw new Error('Sign in required')
+      await enqueue(device.id, message)
+      wake()
       setText('')
       setFiles([])
       onSent()
-      refresh()
     } catch (error) {
       setError(errorText(error))
     } finally {
@@ -109,6 +126,7 @@ export function Composer({ waiting, chatId, agent, onStop, onSent }: ComposerPro
             }}
           />
           <textarea
+            ref={input}
             id={id}
             rows={1}
             autoComplete="off"
