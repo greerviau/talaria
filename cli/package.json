@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=../dist/talaria.js --banner:js='#!/usr/bin/env node'"
+    "build": "node build.mjs"
   },
   "dependencies": {
     "@talaria/server": "*"

@@ -18,7 +18,11 @@ export async function run(args: string[], output: Output): Promise<number> {
   switch (command) {
     case 'serve': {
       const { values } = parseArgs({ args: rest, options: { port: { type: 'string' } } })
-      const server = await startServer({ port: Number(values.port ?? 7720) })
+      const server = await startServer({
+        port: Number(values.port ?? process.env.TALARIA_PORT ?? 7720),
+        dbPath: process.env.TALARIA_DB,
+        secret: process.env.TALARIA_SECRET,
+      })
       output.out(`Talaria is listening on http://127.0.0.1:${server.port}\n`)
       return 0
     }
