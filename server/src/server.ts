@@ -3,18 +3,23 @@ import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { mountClient } from './client.ts'
 import { Core } from './core.ts'
 import { mountPlugin } from './plugin.ts'
+import { mountWeb } from './web.ts'
 
 export interface ServerOptions {
   port: number
   dbPath?: string
   secret?: string
+  passwordHash?: string
+  webRoot?: string
 }
 
 export interface RunningServer {
   port: number
   core: Core
+  visible(chatId: string): boolean
   close(): Promise<void>
 }
 
@@ -25,11 +30,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const plugin = mountPlugin(core, options.secret)
   app.get('/api/health', (c) => c.json({ ok: true }))
 
+  let client: ReturnType<typeof mountClient> | undefined
   function dispose() {
+    client?.close()
     plugin.close()
     core.close()
   }
   try {
+    if (options.passwordHash) client = mountClient(app, core, options.passwordHash)
+    if (options.webRoot) mountWeb(app, options.webRoot)
     const server = await new Promise<ReturnType<typeof serve>>((resolve, reject) => {
       const starting = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port }, () =>
         resolve(starting),
@@ -39,6 +48,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         socket.on('error', () => socket.destroy())
         socket.once('finish', () => socket.destroy())
         const path = req.url?.split('?')[0]
+        if (path === '/api/live' && client) return client.upgrade(req, socket, head)
         if (path === '/api/plugin') return plugin.upgrade(req, socket, head)
         socket.destroy()
       })
@@ -46,7 +56,9 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     return {
       port: (server.address() as AddressInfo).port,
       core,
+      visible: (chatId) => client?.visible(chatId) ?? false,
       async close() {
+        client?.close()
         plugin.close()
         try {
           await new Promise<void>((resolve, reject) =>
