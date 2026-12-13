@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 |
-| --------- | ------- | ------- |
-| Opus 5.5  | 7       | 8       |
-| Fable 5.2 | 7       | 8       |
+| Reviewer  | Round 8 | Round 9 | Round 10 |
+| --------- | ------- | ------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        |
+| Fable 5.2 | 7       | 8       | 8        |
 
 ### Round 8
 
@@ -125,7 +125,17 @@ Loading reserves space for header actions, shows an inert composer and aligns th
 
 Kept the stable composer height over reclaiming the Stop row and kept static reduced-motion cues. Loading uses a polite live region because a second status role conflicted with offline announcements. The delete dialog already focuses Cancel, covered by the screenshot test. File metadata, discard controls and the Done label retain the earlier tradeoffs.
 
+Both judges scored 9b97479 8/10. The delivery gap was gone in the recording. Both flagged the reply placeholder moving sideways when the attachment button appeared. Opus also questioned the pending image handoff, skeleton alignment and delivery announcements. Fable noted the late checkmark, dark backdrop, blank draft frame and overlapping titles when the viewer closed. All 32 browser tests, 36 server tests, 20 web tests and 17 screenshot audits passed.
+
+### Round 11
+
+The same reply form stays mounted while the conversation loads. The inbox supplies the agent name. The input and both buttons are disabled while waiting. The test compares the input rectangle before and after loading. The draft preview now creates its URL before paint, the check starts with the timestamp, the viewer toolbar fades out earlier and the dark backdrop is stronger.
+
+Kept the static reduced-motion cues and the selected row outline for clarity. Streaming edits update in place so new tokens do not repeatedly fade in. Centering small images follows the earlier decision. The pending image uses local data until its message arrives. Decoding an uncached remote image can still take longer than the send.
+
 ## Evidence
+
+[Watch the same exchange before the motion pass, after it and with reduced motion](ui-review/motion.mp4). The clips run independently. To record the two current modes, build the web app and run `MOTION_DIR=/tmp/talaria-motion npm run browser -- motion` with Playwright video support.
 
 | View           | Before                                          | After                                                                                                      |
 | -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

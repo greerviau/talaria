@@ -1,7 +1,7 @@
 import { SquarePen } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
-import { errorText, restore, type Session } from './api.ts'
+import { type Conversation, errorText, restore, type Session } from './api.ts'
 import { Chat } from './Chat.tsx'
 import { Inbox } from './Inbox.tsx'
 import { Loading } from './Loading.tsx'
@@ -21,7 +21,7 @@ function route() {
 function Mailbox({ session, children }: { session: Session; children: ReactNode }) {
   const [{ id, messageId, searching }, setRoute] = useState(route)
   const queue = useOutbox(session.id)
-  const [selection, setSelection] = useState<{ id: string; title?: string }>()
+  const [selection, setSelection] = useState<Conversation>()
   const newMessage = useRef<HTMLTextAreaElement>(null)
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
@@ -62,8 +62,8 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       document.removeEventListener('visibilitychange', change)
     }
   }, [cancelOpen])
-  function open(chat: string, messageId?: string, title?: string) {
-    setSelection({ id: chat, title })
+  function open(chat: string, messageId?: string, summary?: Conversation) {
+    setSelection(summary)
     cancelOpen()
     const path = `/chat/${encodeURIComponent(chat)}`
     const state = { searching, messageId, fromList: !id || !!history.state?.fromList }
@@ -115,7 +115,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
             device={session.id}
             key={id}
             queue={queue}
-            initialTitle={selection?.id === id ? selection.title : undefined}
+            summary={selection?.id === id ? selection : undefined}
             id={id}
             messageId={messageId}
             close={closeChat}

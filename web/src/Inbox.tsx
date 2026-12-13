@@ -118,7 +118,7 @@ function replyPreview(text: string) {
 type Selection = {
   selected: string | null
   selectedMessage?: string
-  open: (id: string, messageId?: string, title?: string) => void
+  open: (id: string, messageId?: string, summary?: Conversation) => void
 }
 export function Row({
   chat,
@@ -149,7 +149,7 @@ export function Row({
       className={`row ${reason} ${chat.unread ? 'unread' : ''} ${current ? 'selected' : ''}`}
       ref={row}
       aria-current={current ? 'true' : undefined}
-      onClick={() => open(chat.id, hit?.messageId, chat.title)}
+      onClick={() => open(chat.id, hit?.messageId, chat)}
     >
       <span className="meta">
         <span className="reason">

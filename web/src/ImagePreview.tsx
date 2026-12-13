@@ -1,5 +1,5 @@
 import { Download, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 export function isImage(mime: string) {
   return /^image\/(jpeg|png|gif|webp|avif)$/.test(mime)
@@ -7,7 +7,7 @@ export function isImage(mime: string) {
 
 export function DraftImage({ file }: { file: File }) {
   const [url, setUrl] = useState('')
-  useEffect(() => {
+  useLayoutEffect(() => {
     const source = URL.createObjectURL(file)
     setUrl(source)
     return () => URL.revokeObjectURL(source)

@@ -559,7 +559,7 @@ dialog {
   border: 1px solid var(--rule);
 }
 dialog::backdrop {
-  background: #08151466;
+  background: light-dark(#08151466, #030a0ab3);
 }
 dialog .flex {
   justify-content: space-between;
@@ -1380,7 +1380,7 @@ dialog > header.flex > button {
     animation: appear 150ms ease-out;
   }
   .skeleton {
-    animation: loading-pulse 1.6s ease-in-out infinite;
+    animation: loading-pulse 1.3s ease-in-out infinite;
   }
   .activity i {
     animation: lift 1.2s ease-in-out infinite;
@@ -1404,7 +1404,7 @@ dialog > header.flex > button {
     animation: enter 160ms ease-out;
   }
   .arrival .sent svg {
-    animation: confirm-send 160ms 60ms ease-out backwards;
+    animation: confirm-send 160ms ease-out;
   }
   dialog,
   dialog::backdrop {
@@ -1420,6 +1420,10 @@ dialog > header.flex > button {
   .viewer,
   .viewer::backdrop {
     transition-duration: 180ms;
+  }
+  .viewer:not([open]) .viewer-tools {
+    opacity: 0;
+    transition: opacity 60ms ease-out;
   }
   .viewer[open] .viewer-tools {
     animation: appear 100ms 80ms backwards;

@@ -3,7 +3,16 @@ import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 're
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ActionDialog } from './ActionDialog.tsx'
-import { api, chatPath, type Detail, errorText, type Message, post, refresh } from './api.ts'
+import {
+  api,
+  type Conversation,
+  chatPath,
+  type Detail,
+  errorText,
+  type Message,
+  post,
+  refresh,
+} from './api.ts'
 import { Composer } from './Composer.tsx'
 import { ImagePreview, isImage } from './ImagePreview.tsx'
 import { dayLabel, Time } from './Inbox.tsx'
@@ -294,7 +303,7 @@ function Transcript({
 
 type ChatProps = {
   queue: Queue
-  initialTitle?: string
+  summary?: Conversation
   device: string
   id: string
   messageId?: string
@@ -302,7 +311,7 @@ type ChatProps = {
   visible: boolean
 }
 
-export function Chat({ queue, initialTitle, device, id, messageId, close, visible }: ChatProps) {
+export function Chat({ queue, summary, device, id, messageId, close, visible }: ChatProps) {
   const path = chatPath(id)
   const { value: chat, error } = useResource<Detail>(path)
   const photo = useRef<HTMLInputElement>(null)
@@ -389,7 +398,7 @@ export function Chat({ queue, initialTitle, device, id, messageId, close, visibl
         <h1 title={chat?.title} ref={heading} tabIndex={-1}>
           {chat?.title ??
             (error === undefined
-              ? (initialTitle ?? 'Loading conversation...')
+              ? (summary?.title ?? 'Loading conversation...')
               : 'Conversation unavailable')}
         </h1>
         {!chat && error === undefined && <div className="action-space" aria-hidden="true" />}
@@ -524,41 +533,33 @@ export function Chat({ queue, initialTitle, device, id, messageId, close, visibl
           {failure || errorText(error)}
         </p>
       )}
-      {!chat && error === undefined && (
-        <>
+      {chat ? (
+        <Transcript
+          queue={queue}
+          chat={chat}
+          messageId={messageId}
+          follow={follow}
+          photoUrl={chat.hasPhoto ? `/api${photoPath}?v=${revision}` : undefined}
+        />
+      ) : (
+        error === undefined && (
           <div className="history loading-history">
             <Loading label="Loading conversation..." conversation />
           </div>
-          <div className="foot" aria-hidden="true" inert>
-            <div className="tools">Reply</div>
-            <div className="compose-box">
-              <div className="bar">
-                <textarea disabled rows={1} placeholder="Write a reply" />
-              </div>
-            </div>
-          </div>
-        </>
+        )
       )}
-      {chat && (
-        <>
-          <Transcript
-            queue={queue}
-            chat={chat}
-            messageId={messageId}
-            follow={follow}
-            photoUrl={chat.hasPhoto ? `/api${photoPath}?v=${revision}` : undefined}
-          />
-          <Composer
-            device={device}
-            waiting={waiting}
-            chatId={id}
-            agent={chat.agentName}
-            onStop={working ? () => act('stop') : undefined}
-            onSent={() => {
-              follow.current = true
-            }}
-          />
-        </>
+      {(chat || error === undefined) && (
+        <Composer
+          device={device}
+          waiting={waiting}
+          loading={!chat}
+          chatId={id}
+          agent={chat?.agentName ?? summary?.agentName}
+          onStop={working ? () => act('stop') : undefined}
+          onSent={() => {
+            follow.current = true
+          }}
+        />
       )}
     </section>
   )

@@ -15,6 +15,7 @@ type ComposerProps = {
   newMessage?: React.RefObject<HTMLTextAreaElement | null>
   device: string
   waiting?: boolean
+  loading?: boolean
   chatId?: string
   agent?: string
   onStop?: () => void
@@ -26,6 +27,7 @@ export function Composer({
   newMessage,
   device,
   waiting,
+  loading = false,
   chatId,
   agent,
   onStop,
@@ -38,7 +40,8 @@ export function Composer({
   const [{ text, files, revision }, setDraft] = useState<Draft>({ text: '', files: [] })
   const [saving, setSaving] = useState(false)
   const latest = useRef<string>(undefined)
-  const [busy, setBusy] = useState(true)
+  const [sendingOrRestoring, setSendingOrRestoring] = useState(true)
+  const busy = loading || sendingOrRestoring
   const [error, setError] = useState('')
   const reply = useRef<HTMLTextAreaElement>(null)
   const input = newMessage ?? reply
@@ -66,7 +69,7 @@ export function Composer({
     }
     restore()
       .catch((error) => setError(errorText(error)))
-      .finally(() => setBusy(false))
+      .finally(() => setSendingOrRestoring(false))
   }, [chatId, device, key, input])
 
   function edit(value: Draft) {
@@ -83,7 +86,7 @@ export function Composer({
 
   async function send() {
     if (waiting || busy || !(text.trim() || files.length)) return
-    setBusy(true)
+    setSendingOrRestoring(true)
     setError('')
     try {
       if (files.reduce((sum, { file }) => sum + file.size, 0) > 20 * 1024 * 1024) {
@@ -104,13 +107,13 @@ export function Composer({
     } catch (error) {
       setError(errorText(error))
     } finally {
-      setBusy(false)
+      setSendingOrRestoring(false)
     }
   }
   return (
     <form
       className="foot"
-      aria-busy={saving}
+      aria-busy={loading || saving}
       aria-label={chatId ? 'Reply' : 'Start a conversation'}
       onSubmit={(event) => {
         event.preventDefault()
@@ -121,7 +124,9 @@ export function Composer({
         {waiting ? (
           <span aria-live="polite">Waiting for your answer</span>
         ) : (
-          <label htmlFor={id}>{agent ? `Reply to ${agent}` : 'New conversation'}</label>
+          <label htmlFor={id}>
+            {agent ? `Reply to ${agent}` : chatId ? 'Reply' : 'New conversation'}
+          </label>
         )}
         {saving && !waiting && <small className="saving">Saving...</small>}
         {onStop && (
@@ -180,6 +185,7 @@ export function Composer({
               rows={1}
               placeholder={chatId ? 'Write a reply' : 'Start a new topic'}
               autoComplete="off"
+              disabled={loading}
               readOnly={busy}
               value={text}
               onChange={(event) => edit({ text: event.target.value, files })}
