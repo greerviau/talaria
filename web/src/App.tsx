@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
 import { errorText, restore, type Session } from './api.ts'
 import { Chat } from './Chat.tsx'
@@ -20,6 +20,15 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
   const [{ id, messageId, searching }, setRoute] = useState(route)
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
+  const pendingOpen = useRef<string | null>(null)
+  const cancelOpen = useCallback(() => {
+    pendingOpen.current = null
+  }, [])
+  const created = useEffectEvent(
+    ({ data }: MessageEvent<{ messageId: string; chatId: string }>) => {
+      if (data.messageId === pendingOpen.current) open(data.chatId)
+    },
+  )
   useLive(visible && !settings ? id : null)
   useEffect(() => {
     // Give a notification deep link the same Back destination as a list tap.
@@ -28,16 +37,28 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       history.replaceState({}, '', '/')
       history.pushState({ fromList: true }, '', path)
     }
-    const pop = () => setRoute(route())
-    const change = () => setVisible(!document.hidden)
+    const channel = new BroadcastChannel('talaria-created')
+    channel.onmessage = (event) => created(event)
+    const pop = () => {
+      cancelOpen()
+      setRoute(route())
+    }
+    const change = () => {
+      cancelOpen()
+      setVisible(!document.hidden)
+    }
     window.addEventListener('popstate', pop)
+    window.addEventListener('offline', cancelOpen)
     document.addEventListener('visibilitychange', change)
     return () => {
+      channel.close()
       window.removeEventListener('popstate', pop)
+      window.removeEventListener('offline', cancelOpen)
       document.removeEventListener('visibilitychange', change)
     }
-  }, [])
+  }, [cancelOpen])
   function open(chat: string, messageId?: string) {
+    cancelOpen()
     const path = `/chat/${encodeURIComponent(chat)}`
     const state = { searching, messageId, fromList: !id || !!history.state?.fromList }
     if (id) history.replaceState(state, '', path)
@@ -45,6 +66,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
     setRoute(route())
   }
   function closeChat() {
+    cancelOpen()
     if (!id) return
     if (history.state?.fromList) history.back()
     else {
@@ -53,6 +75,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
     }
   }
   function search(active: boolean) {
+    cancelOpen()
     if (active) history.pushState({ searching: true }, '', '/')
     else history.replaceState({}, '', '/')
     setRoute(route())
@@ -61,7 +84,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
     <>
       {!settings && children}
       <Outbox device={session.id} />
-      <main className={id ? 'opened' : ''}>
+      <main className={id ? 'opened' : ''} onInputCapture={cancelOpen}>
         <Inbox
           device={session.id}
           selected={id}
@@ -69,7 +92,13 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
           closeChat={closeChat}
           searching={searching}
           search={search}
-          settings={() => setSettings(true)}
+          openAfterSend={(messageId) => {
+            pendingOpen.current = messageId
+          }}
+          settings={() => {
+            cancelOpen()
+            setSettings(true)
+          }}
         />
         {id ? (
           <Chat

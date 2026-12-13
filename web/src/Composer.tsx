@@ -16,10 +16,19 @@ type ComposerProps = {
   chatId?: string
   agent?: string
   onStop?: () => void
+  onSending?: (messageId: string) => void
   onSent: () => void
 }
 
-export function Composer({ device, waiting, chatId, agent, onStop, onSent }: ComposerProps) {
+export function Composer({
+  device,
+  waiting,
+  chatId,
+  agent,
+  onStop,
+  onSending,
+  onSent,
+}: ComposerProps) {
   const id = useId()
   const picker = useRef<HTMLInputElement>(null)
   const key = draftKey(chatId)
@@ -68,8 +77,10 @@ export function Composer({ device, waiting, chatId, agent, onStop, onSent }: Com
       if (files.reduce((sum, { file }) => sum + file.size, 0) > 20 * 1024 * 1024) {
         throw new Error('Attachments must total 20 MB or less.')
       }
+      const messageId = crypto.randomUUID()
+      onSending?.(messageId)
       const message = {
-        id: crypto.randomUUID(),
+        id: messageId,
         chatId,
         text,
         files: await Promise.all(files.map(({ file }) => encodeFile(file))),
