@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 |
-| --------- | ------- | ------- | -------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        | 8        |
-| Fable 5.2 | 7       | 8       | 8        | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 |
+| --------- | ------- | ------- | -------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        | 8        |
+| Fable 5.2 | 7       | 8       | 8        | 8        | 8        |
 
 ### Round 8
 
@@ -140,6 +140,14 @@ Both judges scored 1d406d4 8/10. Opus delayed the image download by 400 ms and s
 An outgoing reply keeps its local image until the server image decodes. Pending and sent attachments use matching footer heights. A new test holds the upload and download independently and measures all three heights. The transcript remains opaque, and the viewer animates the crop with the image, hides the source thumbnail and fades the background separately. The settings test waits for the first confirmation to close before reopening it.
 
 Kept image metadata and database schema unchanged. Older and incoming images still need to load before their dimensions are known. Serving cached chats before a fresh session check would change offline behavior, so that suggestion stays out of this pass. The earlier decisions on static reduced motion, desktop selection and the Done label still apply.
+
+Both reviewers scored cf5b3d6 8/10. Both found a frame at 10.06 seconds when the expanded image had disappeared and the draft thumbnail had yet to return. The recording showed the thumbnail again at 10.10 seconds. Opus also flagged the zoomed exit. Fable found the viewer colors depended on the motion setting. All 33 browser tests, 20 web tests, 36 server tests and 17 screenshot audits passed.
+
+### Round 13
+
+The source thumbnail now follows the native dialog state. It returns before the viewer finishes closing. The expanded image holds its final crop during the handoff, and a zoomed image fades out. The viewer uses the same colors in both motion modes. A browser test samples every animation frame from before Escape until the viewer disappears and checks that the source is fully visible whenever the viewer image is gone.
+
+The judges disagreed about pulsing the reduced-motion indicator. Static text and dots keep that mode free of repeated animation. Earlier rounds alternately asked to remove and add the skeleton fade, reserve and reclaim Stop space and shorten and expand Done. The current layout prioritizes immediate text visibility, stable input position and title space.
 
 ## Evidence
 

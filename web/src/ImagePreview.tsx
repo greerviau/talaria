@@ -110,7 +110,8 @@ export function ImagePreview({
           { transform: 'none', clipPath: 'inset(0px round 0px)' },
         ],
         {
-          duration: 180,
+          duration: closing ? 150 : 180,
+          fill: closing ? 'forwards' : 'none',
           easing: closing ? 'ease-in' : 'ease-out',
           direction: closing ? 'reverse' : 'normal',
         },
@@ -129,7 +130,6 @@ export function ImagePreview({
       <button
         type="button"
         ref={preview}
-        style={{ opacity: open ? 0 : undefined }}
         className={draft ? 'thumbnail' : 'picture'}
         aria-label={`Preview ${name}`}
         onClick={() => {
@@ -147,8 +147,11 @@ export function ImagePreview({
         onClose={async (event) => {
           const dialog = event.currentTarget
           if (dialog.open) return
-          if (!zoom) animatePreview(true)
-          await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished))
+          const exit = zoom ? undefined : animatePreview(true)
+          const transitions = dialog.getAnimations()
+          if (exit) transitions.push(exit)
+          await Promise.allSettled(transitions.map((animation) => animation.finished))
+          exit?.cancel()
           if (!dialog.open) {
             setOpen(false)
             setZoom(undefined)

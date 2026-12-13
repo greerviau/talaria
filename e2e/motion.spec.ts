@@ -170,8 +170,25 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
           .toEqual(expect.arrayContaining(['settle', 'lift', 'breathe', 'confirm-send']))
         expect((await motions()).filter((name) => name === 'enter')).toHaveLength(2)
       }
+      const thumbnail = page.locator('.thumbnail')
+      await thumbnail.evaluate((source) => {
+        const viewer = source.nextElementSibling
+        function sample() {
+          const image = viewer?.querySelector('img')
+          const visible = image?.getClientRects().length && image.naturalWidth
+          if (!visible && getComputedStyle(source).opacity !== '1') {
+            source.dataset.handoff = 'gap'
+          } else if (viewer?.getClientRects().length) {
+            requestAnimationFrame(sample)
+          } else {
+            source.dataset.handoff = 'complete'
+          }
+        }
+        sample()
+      })
       await page.keyboard.press('Escape')
-      await expect(page.locator('.thumbnail')).toBeFocused()
+      await expect(thumbnail).toBeFocused()
+      await expect(thumbnail).toHaveAttribute('data-handoff', 'complete')
       await pause(450)
     } finally {
       await context.close()
