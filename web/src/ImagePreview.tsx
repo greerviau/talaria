@@ -24,6 +24,7 @@ export function ImagePreview({
   name: string
   draft?: boolean
 }) {
+  const preview = useRef<HTMLButtonElement>(null)
   const viewer = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const fullImage = useRef<HTMLImageElement>(null)
@@ -56,11 +57,33 @@ export function ImagePreview({
   }, [zoom])
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    const source = preview.current
+    const image = fullImage.current
+    if (
+      !open ||
+      !image ||
+      !source ||
+      !matchMedia('(prefers-reduced-motion: no-preference)').matches
+    )
+      return
+    const start = source.getBoundingClientRect()
+    const end = image.getBoundingClientRect()
+    const x = start.x + start.width / 2 - end.x - end.width / 2
+    const y = start.y + start.height / 2 - end.y - end.height / 2
+    const scale = Math.min(start.width / end.width, start.height / end.height, 1)
+    const animation = image.animate(
+      [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }],
+      { duration: 190, easing: 'ease-out' },
+    )
+    return () => animation.cancel()
+  }, [open])
   if (failed) return <span className="preview-error">Preview unavailable</span>
   return (
     <>
       <button
         type="button"
+        ref={preview}
         className={draft ? 'thumbnail' : 'picture'}
         aria-label={`Preview ${name}`}
         onClick={() => {
@@ -75,9 +98,13 @@ export function ImagePreview({
         className="viewer"
         ref={viewer}
         aria-label={`Image preview: ${draft ? 'Draft - ' : ''}${name}`}
-        onClose={() => {
-          setOpen(false)
-          setZoom(undefined)
+        onClose={async (event) => {
+          const dialog = event.currentTarget
+          await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished))
+          if (!dialog.open) {
+            setOpen(false)
+            setZoom(undefined)
+          }
         }}
       >
         <div className="viewer-tools">

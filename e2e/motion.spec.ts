@@ -57,6 +57,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       )
       await page.locator('.row').click()
       await expect(page.locator('.skeleton.conversation')).toBeVisible()
+      if (reducedMotion === 'no-preference') await expect.poll(motions).toContain('appear')
       await pause(950)
       release()
       await expect(page.locator('.agent')).toBeVisible()
@@ -65,13 +66,25 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       const input = page.getByLabel('Reply to Hermes')
       await input.fill('And the last one?')
       await pause(480)
+      const header = page.locator('.heading')
+      const before = await header.boundingBox()
+      const composer = await input.boundingBox()
+      const sending = new Promise<void>((resolve) => {
+        release = resolve
+      })
       await page.route('**/api/send', async (route) => {
-        await pause(640)
+        await sending
         await route.continue()
       })
       await input.press('Enter')
+      await expect(page.locator('.pending')).toContainText('And the last one?')
+      expect((await header.boundingBox())?.y).toBe(before?.y)
+      await pause(640)
+      release()
       await expect(page.locator('.arrival .sent')).toBeVisible()
-      await expect(page.locator('.by.working')).toBeVisible()
+      await expect(page.locator('.pending')).toHaveCount(0)
+      expect((await input.boundingBox())?.y).toBe(composer?.y)
+      await expect(page.locator('.chat .working')).toBeVisible()
       await pause(1650)
       const messageId = randomUUID()
       core.receive('hermes', {
@@ -93,20 +106,30 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect(page.locator('.streaming strong')).toHaveText('02:12')
       await pause(850)
       core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
-      await expect(page.locator('.streaming, .by.working')).toHaveCount(0)
+      await expect(page.locator('.streaming, .chat .working')).toHaveCount(0)
       await page
         .locator('.detail .foot input[type=file]')
         .setInputFiles({ name: 'inbox.png', mimeType: 'image/png', buffer: screenshot })
       await pause(550)
+      await page.evaluate(() => {
+        const animate = Element.prototype.animate
+        Element.prototype.animate = function (...args) {
+          if (this.matches('.viewer img')) document.documentElement.dataset.expanded = 'true'
+          return animate.apply(this, args)
+        }
+      })
       await page.locator('.thumbnail').click()
       await expect(page.locator('.viewer[open] img')).toBeVisible()
+      expect(await page.locator('html').getAttribute('data-expanded')).toBe(
+        reducedMotion === 'reduce' ? null : 'true',
+      )
       await pause(900)
       if (reducedMotion === 'reduce') expect(await motions()).toEqual([])
       else {
         await expect
           .poll(motions)
-          .toEqual(expect.arrayContaining(['appear', 'lift', 'breathe', 'confirm-send', 'expand']))
-        expect((await motions()).filter((name) => name === 'enter')).toHaveLength(3)
+          .toEqual(expect.arrayContaining(['appear', 'lift', 'breathe', 'confirm-send']))
+        expect((await motions()).filter((name) => name === 'enter')).toHaveLength(2)
       }
       await page.keyboard.press('Escape')
       await expect(page.locator('.thumbnail')).toBeFocused()

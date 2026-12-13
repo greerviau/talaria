@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 export function Loading({
   label,
   conversation = false,
@@ -5,10 +6,19 @@ export function Loading({
   label: string
   conversation?: boolean
 }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 160)
+    return () => window.clearTimeout(timer)
+  }, [])
+  if (!ready) return null
   return (
-    <div className="loading" role="status">
+    <div className={conversation ? 'loading chat' : 'loading'} aria-live="polite">
       <span className="sr-only">{label}</span>
-      <div className={conversation ? 'skeleton conversation' : 'skeleton'} aria-hidden="true">
+      <div
+        className={conversation ? 'skeleton conversation transcript' : 'skeleton'}
+        aria-hidden="true"
+      >
         <div />
         <div />
         <div />

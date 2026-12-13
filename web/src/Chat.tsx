@@ -9,6 +9,7 @@ import { ImagePreview, isImage } from './ImagePreview.tsx'
 import { dayLabel, Time } from './Inbox.tsx'
 import { Loading } from './Loading.tsx'
 import { useResource } from './live.ts'
+import type { Queue } from './Outbox.tsx'
 import { Prompt } from './Prompt.tsx'
 
 const plugins = [remarkGfm]
@@ -113,16 +114,19 @@ function Avatar({ name, src }: { name: string; src?: string }) {
 }
 
 function Transcript({
+  queue,
   chat,
   messageId,
   follow,
   photoUrl,
 }: {
+  queue: Queue
   chat: Detail
   messageId?: string
   follow: React.RefObject<boolean>
   photoUrl?: string
 }) {
+  const pending = queue.entries.filter(({ entry }) => entry.message.chatId === chat.id)
   const [historyLength] = useState(chat.messages.length)
   const [behind, setBehind] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
@@ -198,15 +202,35 @@ function Transcript({
               </Fragment>
             )
           })}
+          {pending.map(({ entry: { message, error } }) => (
+            <div className="owner pending" key={message.id}>
+              <div className="you">
+                {message.text}
+                {message.files.length > 0 && (
+                  <div>{message.files.map((file) => file.name).join(', ')}</div>
+                )}
+                <div className="delivery" aria-live="polite">
+                  {error ? 'Failed' : queue.offline ? 'Queued' : 'Sending'}
+                </div>
+              </div>
+            </div>
+          ))}
           {chat.state === 'working' && chat.messages.at(-1)?.author === 'owner' && (
-            <p className="by working">
-              <span className="activity" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-              {chat.agentName} is working
-            </p>
+            <div className="working">
+              <div className="by">
+                <Avatar name={chat.agentName} src={photoUrl} />
+                {chat.agentName}
+                <span className="sr-only"> is working</span>
+              </div>
+              <div className="thinking" aria-hidden="true">
+                Working
+                <span className="activity" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+            </div>
           )}
           {chat.prompts.map((prompt) => (
             <Prompt
@@ -238,6 +262,8 @@ function Transcript({
 }
 
 type ChatProps = {
+  queue: Queue
+  initialTitle?: string
   device: string
   id: string
   messageId?: string
@@ -245,7 +271,7 @@ type ChatProps = {
   visible: boolean
 }
 
-export function Chat({ device, id, messageId, close, visible }: ChatProps) {
+export function Chat({ queue, initialTitle, device, id, messageId, close, visible }: ChatProps) {
   const path = chatPath(id)
   const { value: chat, error } = useResource<Detail>(path)
   const photo = useRef<HTMLInputElement>(null)
@@ -331,7 +357,9 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
         </button>
         <h1 title={chat?.title} ref={heading} tabIndex={-1}>
           {chat?.title ??
-            (error === undefined ? 'Loading conversation...' : 'Conversation unavailable')}
+            (error === undefined
+              ? (initialTitle ?? 'Loading conversation...')
+              : 'Conversation unavailable')}
         </h1>
         {chat && !working && (
           <button
@@ -468,6 +496,7 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
       {chat && (
         <>
           <Transcript
+            queue={queue}
             chat={chat}
             messageId={messageId}
             follow={follow}

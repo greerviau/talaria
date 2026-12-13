@@ -83,7 +83,7 @@ The document divider now spans the file and timestamp. A document without a capt
 
 Opus and Fable each scored dbb9e32 **8/10**. Both reviewed screenshots and source. The builder ran all 30 browser tests, 20 web unit tests, 17 screenshot audits, lint and typecheck. All passed.
 
-## Decision
+## Initial decision
 
 Stopped after round 7 with diminishing returns. Both scores stayed at 8 for four successive rounds. The 9/10 threshold was not met. No push or PR.
 
@@ -95,6 +95,25 @@ Open findings from round 7 include the following.
 - Both reviewers wanted more consistent caption and file insets, file sizes in drafts and sent images, and clearer blocked-notification guidance. Fable also wanted stronger dark dialog contrast, an outline around the expanded image, clearer selection and count cues, and a different home action.
 - Opus suggested earlier attachment size checks, drag and drop, preview retry, and confirmation for permanent approvals and queued-message discard. Late-loading images moving search results remains unverified.
 - Fable proposed moving Stop into the composer. It remains separate so Stop and Send can both be available during a run. The server-derived title remains unchanged for the reasons in round 5.
+
+## Motion review
+
+The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
+
+| Reviewer  | Round 8 |
+| --------- | ------- |
+| Opus 5.5  | 7       |
+| Fable 5.2 | 7       |
+
+### Round 8
+
+Build b72a75c added loading skeletons, working dots, a streaming cursor, sent checks and transitions for messages, conversations, menus, dialogs and images. Both judges saw the reply vanish for the duration of a slow request and the header jump when the send banner appeared. Opus flagged the moving composer, loading alignment and weak thumbnail boundary. Fable flagged the lost conversation title, abrupt viewer and broad cursor. Both wanted the agent name to stay put between working and streaming.
+
+The full browser run caught two failures. The test released the request before the delayed skeleton appeared, and the loading status conflicted with offline announcements. Both passed in a targeted rerun after waiting for the animation and using a polite live region for loading.
+
+### Round 9
+
+Pending replies now come from the local outbox. The app keeps the header and input steady, carries the selected title through loading and places the agent name above the activity indicator. Skeletons wait 160 ms in both modes. The viewer expands from the tapped preview and fades on close. Tests hold the send request open to check the text, header and composer positions. Other suggestions about settings, permanent approvals and discard confirmation remain outside this motion pass. The phone action label follows the earlier decision.
 
 ## Evidence
 

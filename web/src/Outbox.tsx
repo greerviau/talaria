@@ -15,7 +15,7 @@ async function registerSync() {
   }
 }
 
-export function Outbox({ device }: { device: string }) {
+export function useOutbox(device: string) {
   const [offline, setOffline] = useState(!navigator.onLine)
   const [entries, setEntries] = useState<Awaited<ReturnType<typeof pending>>>([])
   const [error, setError] = useState('')
@@ -62,10 +62,18 @@ export function Outbox({ device }: { device: string }) {
       navigator.serviceWorker?.removeEventListener('message', sent)
     }
   }, [device])
+  return { entries, offline, error, device }
+}
+
+export type Queue = ReturnType<typeof useOutbox>
+
+export function Outbox({ queue, chatId }: { queue: Queue; chatId: string | null }) {
+  const { entries, offline, error, device } = queue
   const failed = entries.find((item) => item.entry.error)
-  if (!entries.length && !offline) return null
+  if (!failed && !offline && entries.every(({ entry }) => entry.message.chatId === chatId))
+    return null
   return (
-    <div className="notice" role="status" title={error}>
+    <div className={offline || failed ? 'notice' : 'notice sending'} role="status" title={error}>
       {failed ? (
         <>
           <span>

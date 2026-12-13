@@ -6,7 +6,7 @@ import { Chat } from './Chat.tsx'
 import { Inbox } from './Inbox.tsx'
 import { Loading } from './Loading.tsx'
 import { useLive } from './live.ts'
-import { Outbox } from './Outbox.tsx'
+import { Outbox, useOutbox } from './Outbox.tsx'
 import './app.css'
 
 function route() {
@@ -20,6 +20,8 @@ function route() {
 
 function Mailbox({ session, children }: { session: Session; children: ReactNode }) {
   const [{ id, messageId, searching }, setRoute] = useState(route)
+  const queue = useOutbox(session.id)
+  const [selection, setSelection] = useState<{ id: string; title?: string }>()
   const newMessage = useRef<HTMLTextAreaElement>(null)
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
@@ -60,7 +62,8 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       document.removeEventListener('visibilitychange', change)
     }
   }, [cancelOpen])
-  function open(chat: string, messageId?: string) {
+  function open(chat: string, messageId?: string, title?: string) {
+    setSelection({ id: chat, title })
     cancelOpen()
     const path = `/chat/${encodeURIComponent(chat)}`
     const state = { searching, messageId, fromList: !id || !!history.state?.fromList }
@@ -88,7 +91,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
   return (
     <>
       {!settings && children}
-      <Outbox device={session.id} />
+      <Outbox queue={queue} chatId={id} />
       <main className={id ? 'opened' : ''} onInputCapture={cancelOpen}>
         <Inbox
           newMessage={newMessage}
@@ -111,6 +114,8 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
           <Chat
             device={session.id}
             key={id}
+            queue={queue}
+            initialTitle={selection?.id === id ? selection.title : undefined}
             id={id}
             messageId={messageId}
             close={closeChat}
