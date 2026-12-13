@@ -280,18 +280,28 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect(dialog).toBeVisible()
       await dialog.evaluate(async (el) => {
         await Promise.allSettled(el.getAnimations().map((a) => a.finished))
-        document.documentElement.dataset.exit = 'instant'
-        el.addEventListener('transitionstart', (e) => {
-          if (
-            e instanceof TransitionEvent &&
-            e.target === el &&
-            e.propertyName === 'opacity' &&
-            !e.pseudoElement
-          ) {
-            const opacity = Number(getComputedStyle(el).opacity)
-            if (opacity > 0 && opacity < 1) document.documentElement.dataset.exit = 'fading'
+        delete document.documentElement.dataset.exit
+        const closing = new MutationObserver(() => {
+          closing.disconnect()
+          const fade = el
+            .getAnimations()
+            .find(
+              (a) =>
+                a instanceof CSSTransition &&
+                a.transitionProperty === 'opacity' &&
+                a.effect instanceof KeyframeEffect &&
+                !a.effect.pseudoElement,
+            )
+          if (!fade?.effect) {
+            document.documentElement.dataset.exit = 'instant'
+            return
           }
+          // Sample the midpoint even when the runner skips frames during the 120 ms fade.
+          fade.currentTime = Number(fade.effect.getComputedTiming().endTime) / 2
+          const opacity = Number(getComputedStyle(el).opacity)
+          if (opacity > 0 && opacity < 1) document.documentElement.dataset.exit = 'fading'
         })
+        closing.observe(el, { attributeFilter: ['data-closing'] })
       })
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)

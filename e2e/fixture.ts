@@ -35,7 +35,8 @@ export async function login(page: Page) {
 }
 
 export async function capture(page: Page, text: string) {
-  const input = page.getByRole('textbox', { name: 'New conversation', exact: true })
+  // Opening the conversation hides the inbox before the cleared draft may be read.
+  const input = page.getByLabel('New conversation', { exact: true })
   await input.fill(text)
   await input.press('Enter')
   await expect(input).toHaveValue('')
