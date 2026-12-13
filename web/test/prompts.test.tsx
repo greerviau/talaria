@@ -16,13 +16,13 @@ test('approval renders the command literally and gates persistent permissions be
   expect(result).toContain('<pre>line one\n&lt;line two&gt;</pre>')
   expect(result).toContain('>Approve<')
   expect(result).toContain('>Deny<')
-  expect(result).toContain('>More<')
+  expect(result).toContain('More approval options')
   expect(result).not.toContain('Always approve')
 })
 test('approvals never add choices', () => {
   const result = render('approval', ['deny'])
   expect(result).not.toContain('>Approve<')
-  expect(result).not.toContain('>More<')
+  expect(result).not.toContain('More approval options')
 })
 test('clarify accepts arbitrary options and a typed answer', () => {
   const result = render('clarify', ['Keep it', 'once'])

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { ActionDialog, dismiss } from './ActionDialog.tsx'
 import { api, type Device, errorText, post, refresh, type Session, signOut } from './api.ts'
 import { useResource } from './live.ts'
 import { Notifications } from './Notifications.tsx'
@@ -52,7 +53,7 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
         </label>
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>
-          Sign in
+          {busy ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
     </main>
@@ -75,29 +76,37 @@ export function Settings({
   children: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [revoking, setRevoking] = useState<Session>()
   const devices = useResource<Device[]>('/devices')
-  const [error, setError] = useState('')
+  const signingOut = revoking?.id === session.id
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
   async function revoke(device: Session) {
-    try {
-      if (device.id === session.id) {
-        await post('/logout')
-        await signOut()
-      } else if (confirm(`Revoke access for ${device.name}?`)) {
-        await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
-        refresh()
-      }
-    } catch (error) {
-      setError(errorText(error))
+    if (device.id === session.id) {
+      await post('/logout')
+      await signOut()
+    } else {
+      await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
+      refresh()
     }
   }
   return (
-    <dialog ref={dialog} aria-labelledby="settings" onClose={close}>
+    <dialog
+      ref={dialog}
+      aria-labelledby="settings"
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        void dismiss(event.currentTarget)
+      }}
+      onClose={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+    >
       <header className="flex">
         <h2 id="settings">Settings</h2>
-        <button type="button" aria-label="Close" onClick={close}>
+        <button type="button" aria-label="Close" onClick={() => void dismiss(dialog.current)}>
           <X />
         </button>
       </header>
@@ -128,18 +137,29 @@ export function Settings({
             </small>
           </div>
           {device.id !== session.id && (
-            <button type="button" onClick={() => revoke(device)}>
+            <button type="button" onClick={() => setRevoking(device)}>
               Revoke
             </button>
           )}
         </div>
       ))}
-      {(error || devices.error !== undefined) && (
-        <p role="alert">{error || errorText(devices.error)}</p>
-      )}
-      <button type="button" className="outline" onClick={() => revoke(session)}>
+      {devices.error !== undefined && <p role="alert">{errorText(devices.error)}</p>}
+      <button type="button" className="outline" onClick={() => setRevoking(session)}>
         Sign out
       </button>
+      {revoking && (
+        <ActionDialog
+          title={signingOut ? 'Sign out?' : 'Revoke access?'}
+          description={
+            signingOut
+              ? 'Signing out deletes all drafts and queued messages on this device.'
+              : `${revoking.name} will need to sign in again.`
+          }
+          action={signingOut ? 'Sign out' : 'Revoke'}
+          cancel={() => setRevoking(undefined)}
+          submit={() => revoke(revoking)}
+        />
+      )}
     </dialog>
   )
 }

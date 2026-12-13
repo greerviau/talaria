@@ -1,10 +1,12 @@
+import { SquarePen } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
-import { errorText, restore, type Session } from './api.ts'
+import { type Conversation, errorText, restore, type Session } from './api.ts'
 import { Chat } from './Chat.tsx'
 import { Inbox } from './Inbox.tsx'
+import { Loading } from './Loading.tsx'
 import { useLive } from './live.ts'
-import { Outbox } from './Outbox.tsx'
+import { Outbox, useOutbox } from './Outbox.tsx'
 import './app.css'
 
 function route() {
@@ -18,6 +20,9 @@ function route() {
 
 function Mailbox({ session, children }: { session: Session; children: ReactNode }) {
   const [{ id, messageId, searching }, setRoute] = useState(route)
+  const queue = useOutbox(session.id)
+  const [selection, setSelection] = useState<Conversation>()
+  const newMessage = useRef<HTMLTextAreaElement>(null)
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
   const pendingOpen = useRef<string | null>(null)
@@ -57,7 +62,8 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       document.removeEventListener('visibilitychange', change)
     }
   }, [cancelOpen])
-  function open(chat: string, messageId?: string) {
+  function open(chat: string, messageId?: string, summary?: Conversation) {
+    setSelection(summary)
     cancelOpen()
     const path = `/chat/${encodeURIComponent(chat)}`
     const state = { searching, messageId, fromList: !id || !!history.state?.fromList }
@@ -76,18 +82,22 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
   }
   function search(active: boolean) {
     cancelOpen()
-    if (active) history.pushState({ searching: true }, '', '/')
+    if (id && window.matchMedia('(min-width: 880px)').matches) {
+      history.replaceState({ ...history.state, searching: active }, '', location.href)
+    } else if (active) history.pushState({ searching: true }, '', '/')
     else history.replaceState({}, '', '/')
     setRoute(route())
   }
   return (
     <>
       {!settings && children}
-      <Outbox device={session.id} />
+      <Outbox queue={queue} chatId={id} />
       <main className={id ? 'opened' : ''} onInputCapture={cancelOpen}>
         <Inbox
+          newMessage={newMessage}
           device={session.id}
           selected={id}
+          selectedMessage={messageId}
           open={open}
           closeChat={closeChat}
           searching={searching}
@@ -104,14 +114,28 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
           <Chat
             device={session.id}
             key={id}
+            queue={queue}
+            summary={selection?.id === id ? selection : undefined}
             id={id}
             messageId={messageId}
             close={closeChat}
             visible={visible && !settings}
           />
         ) : (
-          <section className="detail">
-            <p className="empty">Open a conversation to read it here.</p>
+          <section className="detail welcome">
+            <span className="mark" aria-hidden="true" />
+            <h1>{searching ? 'Search conversations' : 'Your conversations'}</h1>
+            <p>
+              {searching
+                ? 'Select a result to read the message in context.'
+                : 'Choose a conversation from the list or start a new one.'}
+            </p>
+            {!searching && (
+              <button type="button" className="outline" onClick={() => newMessage.current?.focus()}>
+                <SquarePen size={18} />
+                New conversation
+              </button>
+            )}
           </section>
         )}
         {settings && (
@@ -151,15 +175,15 @@ export function App() {
     }
   }, [])
   if (session === undefined)
-    return (
-      error && (
-        <div className="empty">
-          {error}
-          <button type="button" onClick={() => location.reload()}>
-            Retry
-          </button>
-        </div>
-      )
+    return error ? (
+      <div className="empty">
+        {error}
+        <button type="button" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </div>
+    ) : (
+      <Loading label="Opening Talaria..." />
     )
   const notice = (update || installFailed) && (
     <div className="notice">

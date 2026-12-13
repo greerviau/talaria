@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { opensNewConversations, Wordmark } from './Account.tsx'
 import { type Conversation, errorText, type Hit } from './api.ts'
 import { Composer } from './Composer.tsx'
+import { Loading } from './Loading.tsx'
 import { useResource } from './live.ts'
 
 const states = { inbox: 'Inbox', working: 'Working', done: 'Done' }
@@ -25,7 +26,7 @@ const empty = {
   done: 'Mark a conversation Done to keep it here.',
 }
 const reasons = {
-  reply: [Reply, 'Reply'],
+  reply: [Reply, 'New reply'],
   approval: [ShieldAlert, 'Approval needed'],
   clarify: [MessageCircleQuestionMark, 'Question'],
   failure: [CircleAlert, 'Run failed'],
@@ -35,19 +36,27 @@ const reasons = {
   done: [Check, 'Done'],
 } as const
 
-export function Time({ date, relative }: { date: number; relative?: boolean }) {
+export function dayLabel(date: number) {
   const time = new Date(date)
   const today = new Date()
+  if (time.toDateString() === today.toDateString()) return 'Today'
   const yesterday = new Date()
   yesterday.setDate(today.getDate() - 1)
+  if (time.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return time.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: time.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  })
+}
+
+export function Time({ date, relative }: { date: number; relative?: boolean }) {
+  const time = new Date(date)
+  const day = dayLabel(date)
   const label =
-    !relative || time.toDateString() === today.toDateString()
-      ? time
-          .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
-          .replace(/^0(?=\d)/, '')
-      : time.toDateString() === yesterday.toDateString()
-        ? 'Yesterday'
-        : time.toLocaleDateString([], { month: 'short', day: 'numeric' })
+    !relative || day === 'Today'
+      ? time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      : day
   return (
     <time dateTime={time.toISOString()} title={time.toLocaleString()}>
       {label}
@@ -94,34 +103,58 @@ export function Highlight({
   )
 }
 
-type Selection = { selected: string | null; open: (id: string, messageId?: string) => void }
+function replyPreview(text: string) {
+  const snippet = text.trim()
+  if (/^(```|~~~)/.test(snippet)) return 'Code'
+  if (/^\|.*\|/.test(snippet)) return 'Table'
+  return snippet
+    .split(/\n\s*(?:\||```|~~~)/, 1)[0]
+    ?.replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
+}
+
+type Selection = {
+  selected: string | null
+  selectedMessage?: string
+  open: (id: string, messageId?: string, summary?: Conversation) => void
+}
 export function Row({
   chat,
   hit,
   query,
   selected,
+  selectedMessage,
   open,
 }: Selection & {
   chat: Conversation
   hit?: Hit
   query?: string
 }) {
+  const current = selected === chat.id && (!hit || selectedMessage === hit.messageId)
+  const row = useRef<HTMLButtonElement>(null)
+  const wasCurrent = useRef(false)
+  useEffect(() => {
+    if (wasCurrent.current && !selected && document.activeElement === document.body)
+      row.current?.focus()
+    wasCurrent.current = current
+  }, [current, selected])
   const reason = chat.state === 'inbox' ? chat.reason : chat.state
   const [Icon, label] = reasons[reason]
-  const preview =
-    chat.reason === 'reply'
-      ? chat.snippet.replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1')
-      : chat.snippet
+  const preview = chat.reason === 'reply' ? replyPreview(chat.snippet) : chat.snippet
   return (
     <button
       type="button"
-      className={`row ${reason} ${chat.unread ? 'unread' : ''} ${selected === chat.id ? 'selected' : ''}`}
-      onClick={() => open(chat.id, hit?.messageId)}
+      className={`row ${reason} ${chat.unread ? 'unread' : ''} ${current ? 'selected' : ''}`}
+      ref={row}
+      aria-current={current ? 'true' : undefined}
+      onClick={() => open(chat.id, hit?.messageId, chat)}
     >
       <span className="meta">
         <span className="reason">
           <Icon size={17} />
-          {hit ? states[chat.state] : label}
+          {hit ? states[chat.state] : reason === 'reply' && !chat.unread ? 'Reply' : label}
         </span>
         <Time date={chat.lastActivity} relative />
         {chat.unread && <span className="dot" role="img" aria-label="Unread" />}
@@ -129,14 +162,17 @@ export function Row({
       <strong>
         <Highlight text={chat.title} query={query} />
       </strong>
-      <span className="snippet">
-        <Highlight text={hit?.text ?? preview} query={query} excerpt />
-      </span>
+      {(hit || preview?.trim() !== chat.title.trim()) && (
+        <span className="snippet">
+          <Highlight text={hit?.text ?? preview ?? ''} query={query} excerpt />
+        </span>
+      )}
     </button>
   )
 }
 
 type InboxProps = Selection & {
+  newMessage: React.RefObject<HTMLTextAreaElement | null>
   device: string
   settings: () => void
   openAfterSend: (messageId: string) => void
@@ -145,6 +181,7 @@ type InboxProps = Selection & {
   search: (value: boolean) => void
 }
 export function Inbox({
+  newMessage,
   device,
   settings,
   openAfterSend,
@@ -170,7 +207,7 @@ export function Inbox({
   )
   const chats = list.value?.filter((chat) => chat.state === view)
   return (
-    <aside className="side">
+    <aside className="side" aria-label="Mailbox">
       {searching ? (
         <>
           <div className="search">
@@ -193,6 +230,8 @@ export function Inbox({
             </div>
           </div>
           <div className="scroll results">
+            {!term && <p className="empty">Search messages across Inbox, Working and Done.</p>}
+            {term && !hits.value && hits.error === undefined && <Loading label="Searching..." />}
             {hits.error !== undefined && (
               <p className="empty" role="alert">
                 {errorText(hits.error)}
@@ -207,17 +246,28 @@ export function Inbox({
                 {...selection}
               />
             ))}
-            {hits.value?.length === 0 && <p className="empty">No matches. Try another word.</p>}
+            {hits.value?.length === 0 && (
+              <p className="empty" aria-live="polite">
+                No matches. Try another word.
+              </p>
+            )}
           </div>
         </>
       ) : (
         <>
           <header className="top">
-            <Wordmark />
-            <button type="button" aria-label="Settings" onClick={settings}>
+            <h1>
+              <Wordmark />
+            </h1>
+            <button type="button" aria-label="Settings" title="Settings" onClick={settings}>
               <Gear size={21} />
             </button>
-            <button type="button" aria-label="Search conversations" onClick={() => search(true)}>
+            <button
+              type="button"
+              aria-label="Search conversations"
+              title="Search conversations"
+              onClick={() => search(true)}
+            >
               <Search size={22} />
             </button>
           </header>
@@ -229,11 +279,11 @@ export function Inbox({
                 aria-pressed={view === state}
                 onClick={() => {
                   setView(state)
-                  closeChat()
+                  if (!window.matchMedia('(min-width: 880px)').matches) closeChat()
                 }}
               >
                 {states[state]}
-                {state !== 'done' && (
+                {state !== 'done' && list.value?.some((chat) => chat.state === state) && (
                   <span className="count">
                     {list.value?.filter((chat) => chat.state === state).length ?? 0}
                   </span>
@@ -242,6 +292,7 @@ export function Inbox({
             ))}
           </nav>
           <div className="scroll" key={view}>
+            {!chats && list.error === undefined && <Loading label="Loading conversations..." />}
             {list.error !== undefined && (
               <p className="empty" role="alert">
                 {errorText(list.error)}
@@ -250,12 +301,17 @@ export function Inbox({
             {chats?.map((chat) => (
               <Row key={chat.id} chat={chat} {...selection} />
             ))}
-            {chats?.length === 0 && <p className="empty">{empty[view]}</p>}
+            {chats?.length === 0 && (
+              <p className="empty" aria-live="polite">
+                {empty[view]}
+              </p>
+            )}
           </div>
         </>
       )}
       <div hidden={searching}>
         <Composer
+          newMessage={newMessage}
           device={device}
           onSending={(messageId) => {
             if (navigator.onLine && !document.hidden && opensNewConversations())

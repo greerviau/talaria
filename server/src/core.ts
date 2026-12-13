@@ -236,10 +236,12 @@ export class Core {
     author: Message['author'],
     text: string,
     files?: File[],
-    platformId?: string,
-    interim = false,
+    {
+      platformId,
+      interim = false,
+      id = randomUUID(),
+    }: { platformId?: string; interim?: boolean; id?: string } = {},
   ) {
-    const id = randomUUID()
     const created = Date.now()
     this.run(
       `INSERT INTO messages(id,chat_id,platform_id,author,text,interim,created) VALUES (?,?,?,?,?,?,?)`,
@@ -340,7 +342,8 @@ export class Core {
           )
         : undefined
       if (quote) this.run('UPDATE conversations SET notice_id=NULL WHERE id=?', chatId)
-      this.append(chatId, 'owner', text, files)
+      // Keep the outbox identity so the UI can reconcile independently arriving updates.
+      this.append(chatId, 'owner', text, files, { id: `owner:${id}` })
       this.enqueue(chatId, { type: 'inbound', text, files, quote })
       this.run('UPDATE conversations SET active=1 WHERE id=?', chatId)
       this.state(chatId, 'working')
@@ -503,7 +506,10 @@ export class Core {
           )
         )
           fail(409, 'Duplicate message')
-        this.append(chatId, 'agent', event.text, event.files, event.messageId, event.interim)
+        this.append(chatId, 'agent', event.text, event.files, {
+          platformId: event.messageId,
+          interim: event.interim,
+        })
         if (!event.interim && (event.proactive || !event.chatId) && !this.waiting(chatId))
           this.state(chatId, 'inbox', 'scheduled')
         break

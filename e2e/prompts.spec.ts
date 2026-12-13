@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { signIn, test } from './fixture.ts'
+import { captureScreen, signIn, test } from './fixture.ts'
 
 test('a prompt can only be answered once across two open devices', async ({
   page,
@@ -72,4 +72,44 @@ test('a prompt can only be answered once across two open devices', async ({
   } finally {
     await other.close()
   }
+})
+
+test('a pending denial identifies the choice and prevents a second answer', async ({
+  page,
+  server,
+}) => {
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Review the cleanup job' })
+  core.receive('hermes', {
+    id: randomUUID(),
+    type: 'prompt',
+    kind: 'approval',
+    chatId,
+    requestId: randomUUID(),
+    text: 'Archive old logs',
+    options: ['once', 'deny', 'session'],
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, server)
+  await page.locator('.row.approval').click()
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/answer', async (route) => {
+    await hold
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Deny' }).click()
+  const prompt = page.locator('.prompt')
+  await expect(prompt.getByRole('button', { name: 'Denying...' })).toHaveAttribute(
+    'data-submitting',
+    'true',
+  )
+  await expect(prompt.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled()
+  await expect(prompt.getByRole('button', { name: 'More approval options' })).toBeDisabled()
+  await expect(prompt.locator('[aria-live]')).toHaveText('Denying...')
+  await captureScreen(page, 'denying')
+  release()
+  await expect(prompt).toHaveCount(0)
 })

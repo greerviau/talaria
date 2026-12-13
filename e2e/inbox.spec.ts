@@ -43,6 +43,7 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   await reply.fill('Leave it as scheduled.')
   await reply.press('Enter')
   await expect(page.locator('.you').last()).toContainText('Leave it')
+  await expect(page.locator('.you').last().getByRole('img', { name: 'Sent' })).toBeVisible()
   expect(core.detail(chatId)?.state).toBe('working')
   core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
   await page.locator('.detail').getByRole('button', { name: 'Done' }).click()
@@ -74,12 +75,14 @@ test('staying in the inbox is a persistent, reversible device preference', async
   await settings.click()
   await expect(toggle).not.toBeChecked()
   await close.click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
   await capture(page, 'First job')
   await expect(page.getByRole('button', { name: /Working.*1/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Inbox/ })).toHaveAttribute('aria-pressed', 'true')
   await settings.click()
   await toggle.check()
   await close.click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
   await capture(page, 'Second job')
   await expect(page.locator('.you')).toContainText('Second job')
   await page.getByRole('button', { name: 'Back' }).click()
@@ -108,4 +111,27 @@ test('a delayed send cannot replace a conversation opened in the meantime', asyn
   await expect(page.getByRole('status')).toHaveCount(0)
   await expect(page).toHaveURL(new URL(`/chat/${chatId}`, page.url()).href)
   await expect(page.locator('.you')).toContainText('Existing job')
+})
+
+test('Return inserts a newline on a touch phone until Send is tapped', async ({
+  browser,
+  server,
+}) => {
+  const phone = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 320, height: 680 },
+  })
+  try {
+    await signIn(phone, server)
+    const input = phone.getByRole('textbox', { name: 'New conversation' })
+    await input.fill('First line')
+    await input.press('Enter')
+    await expect(input).toHaveValue('First line\n')
+    expect(server.core.list()).toHaveLength(0)
+    await phone.getByRole('button', { name: 'Send message' }).tap()
+    await expect(phone.locator('.you')).toContainText('First line')
+  } finally {
+    await phone.close()
+  }
 })

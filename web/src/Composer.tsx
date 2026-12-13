@@ -1,6 +1,7 @@
 import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { encodeFile, errorText } from './api.ts'
+import { DraftImage, isImage } from './ImagePreview.tsx'
 import { wake } from './Outbox.tsx'
 import { cached, draftKey, enqueue, remember, takeDraft } from './storage.ts'
 
@@ -10,9 +11,20 @@ function attachment(file: File) {
   return { key: crypto.randomUUID(), file }
 }
 
+function Saving() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return visible ? <small className="saving">Saving...</small> : null
+}
+
 type ComposerProps = {
+  newMessage?: React.RefObject<HTMLTextAreaElement | null>
   device: string
   waiting?: boolean
+  loading?: boolean
   chatId?: string
   agent?: string
   onStop?: () => void
@@ -21,8 +33,10 @@ type ComposerProps = {
 }
 
 export function Composer({
+  newMessage,
   device,
   waiting,
+  loading = false,
   chatId,
   agent,
   onStop,
@@ -33,9 +47,13 @@ export function Composer({
   const picker = useRef<HTMLInputElement>(null)
   const key = draftKey(chatId)
   const [{ text, files, revision }, setDraft] = useState<Draft>({ text: '', files: [] })
-  const [busy, setBusy] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const latest = useRef<string>(undefined)
+  const [sendingOrRestoring, setSendingOrRestoring] = useState(true)
+  const busy = loading || sendingOrRestoring
   const [error, setError] = useState('')
-  const input = useRef<HTMLTextAreaElement>(null)
+  const reply = useRef<HTMLTextAreaElement>(null)
+  const input = newMessage ?? reply
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     const share = !chatId && params.get('share')
@@ -60,18 +78,24 @@ export function Composer({
     }
     restore()
       .catch((error) => setError(errorText(error)))
-      .finally(() => setBusy(false))
-  }, [chatId, device, key])
+      .finally(() => setSendingOrRestoring(false))
+  }, [chatId, device, key, input])
 
   function edit(value: Draft) {
     const draft = { ...value, revision: crypto.randomUUID() }
     setDraft(draft)
-    void remember(device, key, draft).catch(() => setError('Could not save draft on this device.'))
+    latest.current = draft.revision
+    setSaving(true)
+    void remember(device, key, draft)
+      .catch(() => setError('Could not save draft on this device.'))
+      .finally(() => {
+        if (latest.current === draft.revision) setSaving(false)
+      })
   }
 
   async function send() {
     if (waiting || busy || !(text.trim() || files.length)) return
-    setBusy(true)
+    setSendingOrRestoring(true)
     setError('')
     try {
       if (files.reduce((sum, { file }) => sum + file.size, 0) > 20 * 1024 * 1024) {
@@ -92,21 +116,28 @@ export function Composer({
     } catch (error) {
       setError(errorText(error))
     } finally {
-      setBusy(false)
+      setSendingOrRestoring(false)
     }
   }
   return (
     <form
       className="foot"
+      aria-busy={loading || saving}
+      aria-label={chatId ? 'Reply' : 'Start a conversation'}
       onSubmit={(event) => {
         event.preventDefault()
         void send()
       }}
     >
       <div className="tools">
-        <label htmlFor={id}>
-          {waiting ? 'Waiting for your answer' : agent ? `Reply to ${agent}` : 'New conversation'}
-        </label>
+        {waiting ? (
+          <span aria-live="polite">Waiting for your answer</span>
+        ) : (
+          <label htmlFor={id}>
+            {agent ? `Reply to ${agent}` : chatId ? 'Reply' : 'New conversation'}
+          </label>
+        )}
+        {saving && !waiting && <Saving />}
         {onStop && (
           <button type="button" className="outline" onClick={onStop}>
             <Square size={15} fill="currentColor" />
@@ -116,63 +147,87 @@ export function Composer({
       </div>
       <div hidden={waiting}>
         {error && <p role="alert">{error}</p>}
-        <div className="attachments">
-          {files.map(({ file, key }) => (
+        <div className="compose-box">
+          <div className="attachments">
+            {files.map(({ file, key }) => (
+              <div className="attachment" key={key}>
+                {isImage(file.type) && <DraftImage file={file} />}
+                <span title={file.name}>{file.name}</span>
+                <button
+                  className="remove"
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="bar">
             <button
-              className="remove"
               type="button"
+              aria-label="Attach file"
+              title="Attach file"
               disabled={busy}
-              key={key}
-              aria-label={`Remove ${file.name}`}
-              onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
+              onClick={() => picker.current?.click()}
             >
-              {file.name}
-              <X size={16} />
+              <Paperclip size={22} />
             </button>
-          ))}
-        </div>
-        <div className="bar">
-          <button
-            type="button"
-            aria-label="Attach file"
-            disabled={busy}
-            onClick={() => picker.current?.click()}
-          >
-            <Paperclip size={22} />
-          </button>
-          <input
-            hidden
-            type="file"
-            multiple
-            ref={picker}
-            onChange={(event) => {
-              edit({ text, files: [...files, ...Array.from(event.target.files ?? [], attachment)] })
-              event.target.value = ''
-            }}
-          />
-          <textarea
-            ref={input}
-            id={id}
-            rows={1}
-            autoComplete="off"
-            readOnly={busy}
-            value={text}
-            onChange={(event) => edit({ text: event.target.value, files })}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            <input
+              hidden
+              type="file"
+              multiple
+              ref={picker}
+              onChange={(event) => {
+                edit({
+                  text,
+                  files: [...files, ...Array.from(event.target.files ?? [], attachment)],
+                })
+                event.target.value = ''
+              }}
+            />
+            <textarea
+              ref={input}
+              id={id}
+              rows={1}
+              placeholder={chatId ? 'Write a reply' : 'Start a new topic'}
+              autoComplete="off"
+              disabled={loading}
+              readOnly={busy}
+              value={text}
+              onChange={(event) => edit({ text: event.target.value, files })}
+              onPaste={(event) => {
+                const images = Array.from(event.clipboardData.files).filter((file) =>
+                  isImage(file.type),
+                )
+                if (busy || !images.length) return
                 event.preventDefault()
-                void send()
-              }
-            }}
-          />
-          <button
-            className="primary"
-            type="submit"
-            aria-label="Send message"
-            disabled={busy || (!text.trim() && !files.length)}
-          >
-            <ArrowUp size={22} />
-          </button>
+                edit({ text, files: [...files, ...images.map(attachment)] })
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing &&
+                  !window.matchMedia('(pointer: coarse)').matches
+                ) {
+                  event.preventDefault()
+                  void send()
+                }
+              }}
+            />
+            <button
+              className="primary"
+              type="submit"
+              aria-label="Send message"
+              title="Send message"
+              disabled={busy || (!text.trim() && !files.length)}
+            >
+              <ArrowUp size={22} />
+            </button>
+          </div>
         </div>
       </div>
     </form>

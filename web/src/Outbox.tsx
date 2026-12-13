@@ -1,4 +1,6 @@
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { ActionDialog } from './ActionDialog.tsx'
 import { errorText, refresh } from './api.ts'
 import { flush } from './delivery.ts'
 import { pending, remove, replace } from './storage.ts'
@@ -15,7 +17,7 @@ async function registerSync() {
   }
 }
 
-export function Outbox({ device }: { device: string }) {
+export function useOutbox(device: string) {
   const [offline, setOffline] = useState(!navigator.onLine)
   const [entries, setEntries] = useState<Awaited<ReturnType<typeof pending>>>([])
   const [error, setError] = useState('')
@@ -62,42 +64,68 @@ export function Outbox({ device }: { device: string }) {
       navigator.serviceWorker?.removeEventListener('message', sent)
     }
   }, [device])
+  return { entries, offline, error, device }
+}
+
+export type Queue = ReturnType<typeof useOutbox>
+
+export function Outbox({ queue, chatId }: { queue: Queue; chatId: string | null }) {
+  const { entries, offline, error, device } = queue
+  const [discard, setDiscard] = useState<IDBValidKey>()
   const failed = entries.find((item) => item.entry.error)
-  if (!entries.length && !offline) return null
+  if (!failed && !offline && entries.every(({ entry }) => entry.message.chatId === chatId))
+    return null
   return (
-    <div className="notice" role="status" title={error}>
-      {failed ? (
-        <>
-          <span>
-            {failed.entry.error} -{' '}
-            {failed.entry.message.text.slice(0, 60) || failed.entry.message.files[0]?.name}
-          </span>
-          <button
-            type="button"
-            onClick={async () => {
-              await replace(device, failed.key, { message: failed.entry.message })
-              wake()
-            }}
-          >
-            Retry
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              if (!confirm('Discard this unsent message?')) return
-              await remove(device, failed.key)
-              wake()
-            }}
-          >
-            Discard
-          </button>
-        </>
-      ) : (
-        <>
-          {offline ? 'Offline' : 'Sending'}
-          {entries.length > 0 && ` - ${entries.length} queued`}
-        </>
+    <>
+      <div
+        className={failed ? 'notice failed' : offline ? 'notice' : 'notice sending'}
+        role="status"
+        title={error}
+      >
+        {failed ? (
+          <>
+            <CircleAlert size={18} aria-hidden="true" />
+            <span>
+              {failed.entry.error} -{' '}
+              {failed.entry.message.text.slice(0, 60) || failed.entry.message.files[0]?.name}
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await replace(device, failed.key, { message: failed.entry.message })
+                wake()
+              }}
+            >
+              Retry
+            </button>
+            <button type="button" onClick={() => setDiscard(failed.key)}>
+              Discard
+            </button>
+          </>
+        ) : (
+          <>
+            {!offline && (
+              <span className="activity" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+            {offline ? 'Offline' : 'Sending'}
+            {entries.length > 0 && ` - ${entries.length} queued`}
+          </>
+        )}
+      </div>
+      {failed && discard === failed.key && (
+        <ActionDialog
+          title="Discard unsent message?"
+          action="Discard"
+          description={`"${failed.entry.message.text.slice(0, 160) || failed.entry.message.files[0]?.name}" was not sent. Discarding it removes it from this device and cannot be undone.`}
+          cancel={() => setDiscard(undefined)}
+          submit={() => remove(device, failed.key)}
+          completed={wake}
+        />
       )}
-    </div>
+    </>
   )
 }

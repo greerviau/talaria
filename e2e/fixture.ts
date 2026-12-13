@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test as base, expect, type Page } from '@playwright/test'
 import { hashPassword } from '../server/src/auth.ts'
@@ -34,8 +35,21 @@ export async function login(page: Page) {
 }
 
 export async function capture(page: Page, text: string) {
-  const input = page.getByLabel('New conversation')
+  // Opening the conversation hides the inbox before the cleared draft may be read.
+  const input = page.getByLabel('New conversation', { exact: true })
   await input.fill(text)
   await input.press('Enter')
   await expect(input).toHaveValue('')
+}
+
+export async function captureScreen(page: Page, name: string) {
+  if (!process.env.CAPTURE_DIR) return
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ animations: 'disabled', path: `${process.env.CAPTURE_DIR}/${name}.png` })
+  if (process.env.AUDIT && process.env.AXE) {
+    if (!(await page.evaluate(() => 'axe' in window)))
+      await page.evaluate(readFileSync(process.env.AXE, 'utf8'))
+    const report = JSON.parse(await page.evaluate<string>(readFileSync(process.env.AUDIT, 'utf8')))
+    expect(report, name).toMatchObject({ pageScrollsSideways: false, overflow: [], violations: [] })
+  }
 }

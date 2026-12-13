@@ -9,12 +9,15 @@
   --action: light-dark(#006c60, #77debf);
   --on-action: light-dark(#fffefa, #102520);
   --selection: light-dark(#def3ea, #1e4039);
-  --edge: light-dark(#758782, #849d95);
+  --edge: light-dark(#667b75, #849d95);
   --approval: light-dark(#915100, #ffca7e);
   --question: light-dark(#36568a, #abc9ff);
   --failure: light-dark(#aa3827, #ffab95);
   --highlight: light-dark(#ffe09c, #735015);
   --avatar: light-dark(#e7eefb, #23354c);
+  --code-bg: light-dark(#192d2c, #0b1515);
+  --code-ink: #eef7f1;
+  --shadow: 0 8px 32px light-dark(#0815141a, #0007);
   --control-size: 48px;
   --subject-size: 17px;
   --metadata-size: 13px;
@@ -41,7 +44,7 @@
 body {
   margin: 0;
   font: var(--message-size) / var(--message-line) var(--font);
-  letter-spacing: -0.02em;
+
   background: var(--paper);
   color: var(--ink);
 }
