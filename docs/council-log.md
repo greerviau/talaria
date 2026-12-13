@@ -28,8 +28,9 @@ Opus scored 521f3cd **7/10** and Fable scored it **8/10**. All 25 browser tests 
 
 ## Phone testing backlog
 
-- Sent photos were limited to 45% width and 160px height. Tapping one downloaded the attachment. Show the full image at the message width and open an in-app viewer on tap. Keep download separate.
+- Images from Hermes were limited to 45% width and 160px height. Tapping one downloaded the attachment. Show the full image at the message width and open an in-app viewer on tap. Keep download separate.
 - The composer only showed filenames. Preview image attachments before sending, including restored drafts, and separate preview from removal.
+- Outgoing photos also appeared in a small, oddly proportioned box. Verify portrait and landscape sizing in the owner bubble separately from incoming media.
 
 ## Round 3
 
@@ -40,3 +41,13 @@ Both phone reports are fixed in the local build. A touch-emulated Chromium test 
 Both reviewers also suggested code copying and clearer approvals. The command now names the requesting agent. More approval options sits below the two answers. Other changes include higher count contrast, a two-line title, Home and End in the menu, and distinct reply and reopen cues.
 
 We kept the new conversation field available while reading so a second draft and its attachments stay visible. Pending approvals still require a supported response. Sending a note with a denial would change the protocol. We kept the native checkbox and existing shortcuts to avoid changing device settings behavior or intercepting typing.
+
+Opus scored b51a3a0 **8/10** and Fable scored it **7/10**. All 27 browser tests passed. Both reviewers found that a 705px portrait image exceeded the 640px transcript. They also wanted more recognizable draft thumbnails, zoom centered on the tap, Delete separated from routine actions and copy feedback that leaves preceding text readable. Fable flagged the narrow Mark done control and a timestamp shift when the unread dot disappears.
+
+## Round 4
+
+Outgoing previews now preserve the image ratio and use the available transcript height. A 390px phone shows the whole portrait screenshot above the composer. Landscape images use the available message width in both directions. The browser tests check the rendered ratio, full portrait visibility, incoming and outgoing taps, zoom and explicit download. The tests use synthetic inbox screenshots.
+
+Draft attachments scroll horizontally. A top-aligned thumbnail shows more detail, and tapping it shows the uncropped image. We kept filenames and separate remove buttons so removing an attachment does not cover the thumbnail. The full-screen viewer labels drafts and zooms around the tap. Pasting an image also creates a preview.
+
+The inbox reserves space for unread dots, hides zero counts and omits duplicate snippets. Mark done becomes a labelled check button below 376px. Delete appears last and copy feedback stays inside the code block. The server owns the default chat title and does not provide image dimensions. We kept both API contracts unchanged.

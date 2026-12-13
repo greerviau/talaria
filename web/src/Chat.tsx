@@ -85,7 +85,13 @@ export function Files({ files }: Pick<Message, 'files'>) {
         <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
           {image ? <Download size={18} /> : <FileText size={22} />}
           {file.name}
-          <span>{file.size < 1024 ? `${file.size} B` : `${Math.ceil(file.size / 1024)} KB`}</span>
+          <span>
+            {file.size < 1024
+              ? `${file.size} B`
+              : file.size < 1024 * 1024
+                ? `${Math.ceil(file.size / 1024)} KB`
+                : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
+          </span>
         </a>
       </Fragment>
     )
@@ -164,7 +170,7 @@ function Transcript({
                   {owner ? (
                     <div className="you">
                       <span className="sr-only">You</span>
-                      {message.text}
+                      {message.text && <span>{message.text}</span>}
                       <Files files={message.files} />
                       <Time date={message.created} />
                     </div>
@@ -318,20 +324,19 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
           <button
             type="button"
             className="finish"
+            title={done ? 'Reopen' : 'Mark done'}
             aria-label={done ? 'Reopen' : 'Mark done'}
             onClick={() => act(done ? 'reopen' : 'done')}
           >
             {done ? (
               <>
                 <ArchiveRestore size={18} />
-                Reopen
+                <span>Reopen</span>
               </>
             ) : (
               <>
                 <Check size={18} />
-                <span>
-                  <span className="mark-verb">Mark </span>done
-                </span>
+                <span>Mark done</span>
               </>
             )}
           </button>
@@ -387,15 +392,6 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
                   role="menuitem"
                   tabIndex={-1}
                   type="button"
-                  className="delete"
-                  onClick={() => request('delete')}
-                >
-                  Delete
-                </button>
-                <button
-                  role="menuitem"
-                  tabIndex={-1}
-                  type="button"
                   onClick={() => {
                     trigger.current?.focus()
                     setMenu(false)
@@ -403,6 +399,15 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
                   }}
                 >
                   Change {chat.agentName} photo
+                </button>
+                <button
+                  role="menuitem"
+                  tabIndex={-1}
+                  type="button"
+                  className="delete"
+                  onClick={() => request('delete')}
+                >
+                  Delete
                 </button>
               </div>
             )}

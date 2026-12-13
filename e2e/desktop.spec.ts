@@ -95,7 +95,7 @@ test('shows day boundaries, respects Markdown alignment and confirms changes', a
   await title.press('Enter')
   await expect(page.locator('.heading h1')).toHaveText('Storage summary')
   await actions.click()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toContainText('Storage summary')
   await page.getByRole('button', { name: 'Cancel' }).click()

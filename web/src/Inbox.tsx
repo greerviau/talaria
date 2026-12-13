@@ -161,9 +161,11 @@ export function Row({
       <strong>
         <Highlight text={chat.title} query={query} />
       </strong>
-      <span className="snippet">
-        <Highlight text={hit?.text ?? preview ?? ''} query={query} excerpt />
-      </span>
+      {(hit || preview?.trim() !== chat.title.trim()) && (
+        <span className="snippet">
+          <Highlight text={hit?.text ?? preview ?? ''} query={query} excerpt />
+        </span>
+      )}
     </button>
   )
 }
@@ -284,7 +286,7 @@ export function Inbox({
                 }}
               >
                 {states[state]}
-                {state !== 'done' && (
+                {state !== 'done' && list.value?.some((chat) => chat.state === state) && (
                   <span className="count">
                     {list.value?.filter((chat) => chat.state === state).length ?? 0}
                   </span>

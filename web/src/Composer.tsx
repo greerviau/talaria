@@ -179,6 +179,14 @@ export function Composer({
             readOnly={busy}
             value={text}
             onChange={(event) => edit({ text: event.target.value, files })}
+            onPaste={(event) => {
+              const images = Array.from(event.clipboardData.files).filter((file) =>
+                isImage(file.type),
+              )
+              if (busy || !images.length) return
+              event.preventDefault()
+              edit({ text, files: [...files, ...images.map(attachment)] })
+            }}
             onKeyDown={(event) => {
               if (
                 event.key === 'Enter' &&

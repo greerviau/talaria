@@ -42,7 +42,10 @@ test('preview a screenshot before and after sending without downloading it', asy
   await page.getByRole('button', { name: 'Send message' }).tap()
   const sent = page.locator('.you .picture img')
   await expect(sent).toHaveJSProperty('naturalWidth', 390)
-  expect(await sent.evaluate((img) => img.clientWidth)).toBeGreaterThan(320)
+  await expect(sent).toBeInViewport({ ratio: 1 })
+  const portrait = await sent.boundingBox()
+  expect(portrait?.height).toBeGreaterThan(420)
+  expect((portrait?.width ?? 0) / (portrait?.height ?? 1)).toBeCloseTo(390 / 844, 2)
   await captureScreen(page, 'sent')
   await preview.tap()
   await expect(viewer.locator('img')).toHaveJSProperty('naturalWidth', 390)
@@ -56,4 +59,50 @@ test('preview a screenshot before and after sending without downloading it', asy
   const download = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Download inbox.png' }).tap()
   expect((await download).suggestedFilename()).toBe('inbox.png')
+})
+
+test('landscape attachments fill the available width in both directions', async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server)
+  await page.setViewportSize({ width: 844, height: 390 })
+  const screenshot = await page.screenshot()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page
+    .locator('.side input[type=file]')
+    .setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: screenshot })
+  await page.getByRole('button', { name: 'Send message' }).tap()
+  const sent = page.locator('.you .picture img')
+  await expect(sent).toHaveJSProperty('naturalWidth', 844)
+  const chatId = server.core.list()[0]?.id
+  if (!chatId) throw new Error('Missing conversation')
+  server.core.receive('hermes', {
+    id: crypto.randomUUID(),
+    type: 'message',
+    messageId: crypto.randomUUID(),
+    chatId,
+    text: 'Here is the screenshot.',
+    files: [{ name: 'result.png', mime: 'image/png', data: screenshot.toString('base64') }],
+  })
+  server.core.receive('hermes', {
+    id: crypto.randomUUID(),
+    type: 'complete',
+    chatId,
+    outcome: 'success',
+  })
+  const received = page.locator('.agent .picture img')
+  await expect(received).toHaveJSProperty('naturalWidth', 844)
+  for (const image of [sent, received]) {
+    const bounds = await image.boundingBox()
+    expect(bounds?.width).toBeGreaterThan(320)
+    expect((bounds?.width ?? 0) / (bounds?.height ?? 1)).toBeCloseTo(844 / 390, 2)
+  }
+  await captureScreen(page, 'landscape')
+  const downloads: string[] = []
+  page.on('download', (item) => downloads.push(item.suggestedFilename()))
+  await received.tap()
+  await expect(page.getByRole('dialog', { name: 'Image preview: result.png' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close preview' }).tap()
+  expect(downloads).toEqual([])
 })

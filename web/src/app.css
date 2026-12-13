@@ -191,6 +191,7 @@ time {
 }
 .meta time {
   margin-left: auto;
+  white-space: nowrap;
 }
 .reason {
   gap: 8px;
@@ -219,6 +220,9 @@ time {
 }
 .unread strong {
   font-weight: 730;
+}
+.meta time:where(:last-child) {
+  margin-right: 16px;
 }
 .dot {
   width: 8px;
@@ -292,7 +296,9 @@ label {
   font-size: 14px;
 }
 .attachments {
-  max-height: max(80px, 20dvh);
+  display: flex;
+  gap: 8px;
+  scrollbar-width: thin;
   overflow: auto;
 }
 .remove {
@@ -334,6 +340,7 @@ mark {
   font-size: 14px;
 }
 .heading .finish {
+  background: var(--selection);
   color: var(--action);
   gap: 4px;
   padding: 0 8px;
@@ -359,6 +366,8 @@ mark {
   z-index: 2;
 }
 .menu .delete {
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
   color: var(--failure);
 }
 .menu button {
@@ -696,7 +705,6 @@ label.preference {
     margin: 0 auto;
   }
   .heading .finish {
-    background: var(--selection);
     padding: 0 16px;
   }
   .chat h2 {
@@ -752,14 +760,11 @@ label.preference {
   color: var(--action);
   margin: 4px auto -8px;
 }
-.approval .choice {
-  --choice-width: auto;
-}
 .choice + .choice {
   margin-top: 8px;
 }
 .choice button {
-  flex: 1 1 var(--choice-width, 100px);
+  flex: 1 1 100px;
   font-size: var(--list-size);
   padding: 0 8px;
   overflow-wrap: anywhere;
@@ -932,6 +937,7 @@ dialog section:not(.updates) > p {
   --action: var(--failure);
 }
 .history {
+  container-type: size;
   position: relative;
   display: flex;
   min-height: 0;
@@ -1005,11 +1011,11 @@ input::placeholder {
   }
 }
 @media (width < 376px) {
-  .mark-verb {
+  .finish span {
     display: none;
   }
-  .finish span::first-letter {
-    text-transform: uppercase;
+  .heading {
+    gap: 8px;
   }
 }
 .attachment,
@@ -1019,12 +1025,16 @@ input::placeholder {
   gap: 8px;
 }
 .attachment {
+  flex: 0 0 min(272px, 86%);
   margin-bottom: 8px;
   border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 4px;
   font-size: 14px;
   background: var(--paper);
+}
+.attachment:only-child {
+  flex-basis: 100%;
 }
 .attachment > span,
 .viewer-tools span {
@@ -1038,7 +1048,8 @@ input::placeholder {
 .thumbnail img {
   width: 64px;
   height: 64px;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: top;
   background: var(--panel);
   border-radius: 8px;
 }
@@ -1056,9 +1067,23 @@ input::placeholder {
   margin-top: 8px;
 }
 .you:has(.picture) {
-  width: 100%;
-  max-width: none;
+  max-width: 100%;
   padding: 8px;
+}
+:where(.you) .picture img {
+  width: auto;
+  max-width: 100%;
+  max-height: clamp(240px, 100cqh - 192px, 760px);
+  margin-inline: auto;
+}
+.you .sr-only + .picture {
+  margin-top: 0;
+}
+.chat:has(.picture) {
+  padding-block: 12px;
+}
+.chat .by.working {
+  margin-block: 12px 0;
 }
 .picture + dialog + .file {
   border: none;
@@ -1069,6 +1094,13 @@ input::placeholder {
   color: var(--failure);
 }
 .viewer {
+  --paper: #121c1c;
+  --panel: #0b1515;
+  --ink: #eff5ed;
+  --action: #77debf;
+  --rule: #eff5ed21;
+  color-scheme: dark;
+  color: var(--ink);
   width: 100%;
   height: 100dvh;
   max-width: none;
@@ -1105,15 +1137,28 @@ input::placeholder {
   overscroll-behavior: contain;
   padding-bottom: env(safe-area-inset-bottom);
 }
+.zoom-target {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: zoom-in;
+  flex: none;
+}
 .canvas img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   margin: auto;
 }
-.canvas.zoom img {
+.canvas.zoom .zoom-target {
+  cursor: zoom-out;
+  margin: auto;
   width: max-content;
   min-width: 200%;
+  height: auto;
+}
+.canvas.zoom img {
+  width: 100%;
   height: auto;
   flex: none;
 }
@@ -1140,10 +1185,11 @@ input::placeholder {
 .code-block button:where(:focus-visible) {
   outline-color: var(--code-ink);
 }
-.code-block span:not(:empty) {
+.code-block > span:not(:empty) {
+  pointer-events: none;
   position: absolute;
-  right: 4px;
-  top: -20px;
+  right: 52px;
+  top: 8px;
   padding: 0 8px;
   font-size: var(--metadata-size);
   border-radius: 8px;
