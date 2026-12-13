@@ -184,7 +184,8 @@ export function Updates() {
       {status && (
         <div className="versions flex">
           <div>
-            Installed<strong>{installed}</strong>
+            Installed
+            <strong>{installed === 'development' ? 'Development build' : installed}</strong>
           </div>
           {enabled && (
             <div>

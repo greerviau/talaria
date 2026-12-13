@@ -35,19 +35,29 @@ const reasons = {
   done: [Check, 'Done'],
 } as const
 
-export function Time({ date, relative }: { date: number; relative?: boolean }) {
+export function dayLabel(date: number) {
   const time = new Date(date)
   const today = new Date()
+  if (time.toDateString() === today.toDateString()) return 'Today'
   const yesterday = new Date()
   yesterday.setDate(today.getDate() - 1)
+  if (time.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return time.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: time.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  })
+}
+
+export function Time({ date, relative }: { date: number; relative?: boolean }) {
+  const time = new Date(date)
+  const day = dayLabel(date)
   const label =
-    !relative || time.toDateString() === today.toDateString()
+    !relative || day === 'Today'
       ? time
           .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
           .replace(/^0(?=\d)/, '')
-      : time.toDateString() === yesterday.toDateString()
-        ? 'Yesterday'
-        : time.toLocaleDateString([], { month: 'short', day: 'numeric' })
+      : day
   return (
     <time dateTime={time.toISOString()} title={time.toLocaleString()}>
       {label}
@@ -94,6 +104,18 @@ export function Highlight({
   )
 }
 
+function replyPreview(text: string) {
+  const snippet = text.trim()
+  if (/^(```|~~~)/.test(snippet)) return 'Code'
+  if (/^\|.*\|/.test(snippet)) return 'Table'
+  return snippet
+    .split(/\n\s*(?:\||```|~~~)/, 1)[0]
+    ?.replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
+}
+
 type Selection = {
   selected: string | null
   selectedMessage?: string
@@ -121,14 +143,7 @@ export function Row({
   }, [current, selected])
   const reason = chat.state === 'inbox' ? chat.reason : chat.state
   const [Icon, label] = reasons[reason]
-  const preview =
-    chat.reason === 'reply'
-      ? (chat.snippet
-          .split(/\n\s*(?:\||```|~~~)/, 1)[0]
-          ?.trim()
-          .replace(/^#{1,6}\s+/gm, '')
-          .replace(/\*\*([^*]+)\*\*/g, '$1') ?? '')
-      : chat.snippet
+  const preview = chat.reason === 'reply' ? replyPreview(chat.snippet) : chat.snippet
   return (
     <button
       type="button"
@@ -149,7 +164,7 @@ export function Row({
         <Highlight text={chat.title} query={query} />
       </strong>
       <span className="snippet">
-        <Highlight text={hit?.text ?? preview} query={query} excerpt />
+        <Highlight text={hit?.text ?? preview ?? ''} query={query} excerpt />
       </span>
     </button>
   )
@@ -267,7 +282,7 @@ export function Inbox({
                 aria-pressed={view === state}
                 onClick={() => {
                   setView(state)
-                  closeChat()
+                  if (!window.matchMedia('(min-width: 880px)').matches) closeChat()
                 }}
               >
                 {states[state]}

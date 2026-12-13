@@ -17,7 +17,7 @@
   --avatar: light-dark(#e7eefb, #23354c);
   --code-bg: light-dark(#192d2c, #0b1515);
   --code-ink: #eef7f1;
-  --shadow: 0 8px 32px #0815141a;
+  --shadow: 0 8px 32px light-dark(#0815141a, #0007);
   --control-size: 48px;
   --subject-size: 17px;
   --metadata-size: 13px;
@@ -44,7 +44,7 @@
 body {
   margin: 0;
   font: var(--message-size) / var(--message-line) var(--font);
-  letter-spacing: -0.02em;
+
   background: var(--paper);
   color: var(--ink);
 }

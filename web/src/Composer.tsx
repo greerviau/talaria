@@ -35,6 +35,8 @@ export function Composer({
   const picker = useRef<HTMLInputElement>(null)
   const key = draftKey(chatId)
   const [{ text, files, revision }, setDraft] = useState<Draft>({ text: '', files: [] })
+  const [saving, setSaving] = useState(false)
+  const latest = useRef<string>(undefined)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const reply = useRef<HTMLTextAreaElement>(null)
@@ -69,7 +71,13 @@ export function Composer({
   function edit(value: Draft) {
     const draft = { ...value, revision: crypto.randomUUID() }
     setDraft(draft)
-    void remember(device, key, draft).catch(() => setError('Could not save draft on this device.'))
+    latest.current = draft.revision
+    setSaving(true)
+    void remember(device, key, draft)
+      .catch(() => setError('Could not save draft on this device.'))
+      .finally(() => {
+        if (latest.current === draft.revision) setSaving(false)
+      })
   }
 
   async function send() {
@@ -101,6 +109,7 @@ export function Composer({
   return (
     <form
       className="foot"
+      aria-busy={saving}
       aria-label={chatId ? 'Reply' : 'Start a conversation'}
       onSubmit={(event) => {
         event.preventDefault()
@@ -113,6 +122,7 @@ export function Composer({
         ) : (
           <label htmlFor={id}>{agent ? `Reply to ${agent}` : 'New conversation'}</label>
         )}
+        {saving && !waiting && <small className="saving">Saving...</small>}
         {onStop && (
           <button type="button" className="outline" onClick={onStop}>
             <Square size={15} fill="currentColor" />
@@ -161,12 +171,18 @@ export function Composer({
             ref={input}
             id={id}
             rows={1}
+            placeholder={chatId ? 'Write a reply' : 'Start a new topic'}
             autoComplete="off"
             readOnly={busy}
             value={text}
             onChange={(event) => edit({ text: event.target.value, files })}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                !window.matchMedia('(pointer: coarse)').matches
+              ) {
                 event.preventDefault()
                 void send()
               }
@@ -176,7 +192,7 @@ export function Composer({
             className="primary"
             type="submit"
             aria-label="Send message"
-            title="Send message (Enter)"
+            title="Send message"
             disabled={busy || (!text.trim() && !files.length)}
           >
             <ArrowUp size={22} />

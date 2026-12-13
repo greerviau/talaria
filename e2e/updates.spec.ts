@@ -216,6 +216,7 @@ test('keep reply and new conversation drafts separate and clear both on sign out
   await page
     .locator('.detail input[type=file][multiple]')
     .setInputFiles({ name: 'report.txt', mimeType: 'text/plain', buffer: Buffer.from('report') })
+  await expect(page.locator('.detail .foot')).toHaveAttribute('aria-busy', 'false')
   await page.reload()
   await expect(input).toHaveValue('A new thought')
   await expect(reply).toHaveValue('Read this')

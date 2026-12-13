@@ -43,7 +43,12 @@ button {
 button:where(:disabled) {
   cursor: default;
 }
-button:where(:enabled:hover) {
+@media (hover: hover) {
+  button:where(:enabled:hover) {
+    background: var(--rule);
+  }
+}
+button:where(:enabled:active) {
   background: var(--rule);
 }
 :focus-visible {
@@ -126,7 +131,7 @@ main {
   font-size: var(--metadata-size);
   line-height: 20px;
   padding: 0 6px;
-  background: var(--panel);
+  background: var(--rule);
   border-radius: 6px;
 }
 [aria-pressed="true"] .count {
@@ -149,7 +154,7 @@ main {
   font-weight: 400;
   overflow-wrap: anywhere;
 }
-.row::after {
+.row:where(:not(:last-child))::after {
   content: "";
   position: absolute;
   inset: auto 24px 0;
@@ -208,7 +213,7 @@ time {
   font-weight: 530;
   display: block;
   margin: 4px 0;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 .unread strong {
   font-weight: 730;
@@ -350,6 +355,7 @@ mark {
   color: var(--failure);
 }
 .menu button {
+  justify-content: flex-start;
   width: 100%;
   padding: 0 16px;
 }
@@ -478,7 +484,7 @@ code {
 table {
   font-size: 14px;
   width: 100%;
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
 }
@@ -491,10 +497,6 @@ th {
   color: var(--metadata);
   font-weight: 530;
   background: var(--panel);
-}
-td:first-child,
-th:first-child {
-  text-align: left;
 }
 
 .login {
@@ -519,6 +521,7 @@ dialog {
 .login label {
   margin: 24px 0;
 }
+.action-dialog input,
 .login input,
 .updates input {
   display: block;
@@ -669,7 +672,7 @@ label.preference {
     font-size: var(--list-size);
   }
   .heading {
-    padding: 16px 32px;
+    padding: 16px max(32px, (100% - 640px) / 2);
   }
   .heading h1 {
     font-size: 22px;
@@ -826,8 +829,13 @@ label.preference {
   outline-color: var(--on-action);
   outline-offset: -5px;
 }
-.primary:enabled:hover {
-  background: color-mix(in srgb, var(--action), var(--ink) 12%);
+@media (hover: hover) {
+  .primary:enabled:hover {
+    background: color-mix(in srgb, var(--action), var(--ink) 12%);
+  }
+}
+.primary:enabled:active {
+  background: color-mix(in srgb, var(--action), var(--ink) 24%);
 }
 .bar button:where(:focus-visible) {
   outline-offset: -5px;
@@ -846,7 +854,7 @@ label.preference {
 .table-wrap {
   overflow-x: auto;
   margin: 12px 0 16px;
-  border-radius: 8px;
+  border-radius: 8px 8px 0 0;
 }
 table {
   overflow-wrap: normal;
@@ -890,7 +898,8 @@ dialog :is(section, h3):not(.updates, section h3) {
   margin-top: 24px;
 }
 dialog section:not(.updates) > p {
-  margin-top: 8px;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
   color: var(--metadata);
 }
 .device button {
@@ -903,5 +912,100 @@ dialog section:not(.updates) > p {
   }
   .choice button {
     font-size: 14px;
+  }
+}
+.action-dialog {
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+.action-dialog form {
+  display: grid;
+  gap: 16px;
+}
+.action-dialog label {
+  margin: 0;
+}
+.danger {
+  --action: var(--failure);
+}
+.history {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.latest {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  color: var(--action);
+  box-shadow: var(--shadow);
+}
+.day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--metadata-size);
+  color: var(--metadata);
+  font-weight: 600;
+  margin: 24px 0 16px;
+}
+.day:first-of-type {
+  margin-top: 0;
+}
+.day::before,
+.day::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--rule);
+}
+.day + .agent .by {
+  margin-top: 0;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+textarea::placeholder,
+input::placeholder {
+  color: var(--metadata);
+  opacity: 1;
+}
+.saving {
+  font-size: var(--metadata-size);
+  animation: show-saving 0s 300ms backwards;
+}
+@keyframes show-saving {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .working svg {
+    animation: spin 1.6s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (width >= 880px) {
+  .opened .side .bar:not(:focus-within) {
+    background: var(--panel);
+  }
+}
+@media (width < 880px) {
+  .mark-verb {
+    display: none;
+  }
+  .finish span::first-letter {
+    text-transform: uppercase;
   }
 }

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { ActionDialog } from './ActionDialog.tsx'
 import { api, type Device, errorText, post, refresh, type Session, signOut } from './api.ts'
 import { useResource } from './live.ts'
 import { Notifications } from './Notifications.tsx'
@@ -75,6 +76,7 @@ export function Settings({
   children: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [revoking, setRevoking] = useState<Session>()
   const devices = useResource<Device[]>('/devices')
   const [error, setError] = useState('')
   useEffect(() => {
@@ -85,7 +87,7 @@ export function Settings({
       if (device.id === session.id) {
         await post('/logout')
         await signOut()
-      } else if (confirm(`Revoke access for ${device.name}?`)) {
+      } else {
         await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
         refresh()
       }
@@ -135,7 +137,7 @@ export function Settings({
             </small>
           </div>
           {device.id !== session.id && (
-            <button type="button" onClick={() => revoke(device)}>
+            <button type="button" onClick={() => setRevoking(device)}>
               Revoke
             </button>
           )}
@@ -147,6 +149,15 @@ export function Settings({
       <button type="button" className="outline" onClick={() => revoke(session)}>
         Sign out
       </button>
+      {revoking && (
+        <ActionDialog
+          title="Revoke access?"
+          description={`${revoking.name} will need to sign in again.`}
+          action="Revoke"
+          cancel={() => setRevoking(undefined)}
+          submit={() => revoke(revoking)}
+        />
+      )}
     </dialog>
   )
 }

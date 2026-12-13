@@ -123,7 +123,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
                 : 'Choose a conversation from the list or start a new one.'}
             </p>
             {!searching && (
-              <button type="button" className="primary" onClick={() => newMessage.current?.focus()}>
+              <button type="button" className="outline" onClick={() => newMessage.current?.focus()}>
                 <SquarePen size={18} />
                 New conversation
               </button>

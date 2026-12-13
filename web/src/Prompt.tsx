@@ -1,8 +1,9 @@
 import { ArrowUp, MessageCircleQuestionMark, ShieldAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { chatPath, errorText, type Pending, post, RequestError, refresh } from './api.ts'
 
 export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) {
+  const moreId = useId()
   const [more, setMore] = useState(false)
   const [selected, select] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -64,6 +65,8 @@ export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) 
               <button
                 type="button"
                 className="outline more"
+                aria-label="More options"
+                aria-controls={more ? moreId : undefined}
                 aria-expanded={more}
                 onClick={() => setMore(!more)}
               >
@@ -72,7 +75,7 @@ export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) 
             )}
           </div>
           {more && (
-            <div className="choice">
+            <div id={moreId} className="choice">
               {choice('session', 'Approve for session')}
               {choice('always', 'Always approve')}
             </div>

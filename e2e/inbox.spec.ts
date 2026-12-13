@@ -109,3 +109,26 @@ test('a delayed send cannot replace a conversation opened in the meantime', asyn
   await expect(page).toHaveURL(new URL(`/chat/${chatId}`, page.url()).href)
   await expect(page.locator('.you')).toContainText('Existing job')
 })
+
+test('Return inserts a newline on a touch phone until Send is tapped', async ({
+  browser,
+  server,
+}) => {
+  const phone = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 320, height: 680 },
+  })
+  try {
+    await signIn(phone, server)
+    const input = phone.getByRole('textbox', { name: 'New conversation' })
+    await input.fill('First line')
+    await input.press('Enter')
+    await expect(input).toHaveValue('First line\n')
+    expect(server.core.list()).toHaveLength(0)
+    await phone.getByRole('button', { name: 'Send message' }).tap()
+    await expect(phone.locator('.you')).toContainText('First line')
+  } finally {
+    await phone.close()
+  }
+})
