@@ -10,6 +10,7 @@ import {
   type Detail,
   errorText,
   type Message,
+  type Outgoing,
   post,
   refresh,
 } from './api.ts'
@@ -86,13 +87,28 @@ function SentTime({ date }: { date: number }) {
   )
 }
 
-export function Files({ files, sentAt }: Pick<Message, 'files'> & { sentAt?: number }) {
-  return files.map((file) => {
+export function Files({
+  files,
+  sentAt,
+  local,
+}: Pick<Message, 'files'> & { sentAt?: number; local?: Outgoing['files'] }) {
+  return files.map((file, index) => {
+    const upload = local?.[index]
     const url = `/api/files/${encodeURIComponent(file.id)}`
     const image = isImage(file.mime)
     return (
       <Fragment key={file.id}>
-        {image && <ImagePreview url={url} name={file.name} />}
+        {image && (
+          <ImagePreview
+            url={url}
+            name={file.name}
+            initialUrl={
+              upload && isImage(upload.mime)
+                ? `data:${upload.mime};base64,${upload.data}`
+                : undefined
+            }
+          />
+        )}
         <div className={image ? 'image-info' : 'file-info'}>
           <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
             {image ? <Download size={18} /> : <FileText size={22} />}
@@ -208,7 +224,17 @@ function Transcript({
                     <div className="you">
                       <span className="sr-only">You</span>
                       {message.text && <span>{message.text}</span>}
-                      <Files files={message.files} sentAt={message.created} />
+                      <Files
+                        files={message.files}
+                        sentAt={message.created}
+                        local={
+                          message.files.length
+                            ? pending.find(
+                                ({ entry }) => `owner:${entry.message.id}` === message.id,
+                              )?.entry.message.files
+                            : undefined
+                        }
+                      />
                       {!message.files.length && <SentTime date={message.created} />}
                     </div>
                   ) : (
@@ -237,21 +263,29 @@ function Transcript({
                 {message.files.map((file, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: Queued attachments are immutable and may have duplicate names.
                   <Fragment key={index}>
-                    {isImage(file.mime) ? (
+                    {isImage(file.mime) && (
                       <div className="picture">
                         <img alt={file.name} src={`data:${file.mime};base64,${file.data}`} />
                       </div>
-                    ) : (
-                      <div className="file-info">
-                        <FileText size={22} />
-                        {file.name}
-                      </div>
                     )}
+                    <div className={isImage(file.mime) ? 'image-info' : 'file-info'}>
+                      <div className="file">
+                        <FileText size={18} />
+                        <b>{file.name}</b>
+                      </div>
+                      {file === message.files.at(-1) && (
+                        <div className="delivery">
+                          {error ? 'Failed' : queue.offline ? 'Queued' : 'Sending'}
+                        </div>
+                      )}
+                    </div>
                   </Fragment>
                 ))}
-                <div className="delivery" aria-live="polite">
-                  {error ? 'Failed' : queue.offline ? 'Queued' : 'Sending'}
-                </div>
+                {!message.files.length && (
+                  <div className="delivery" aria-live="polite">
+                    {error ? 'Failed' : queue.offline ? 'Queued' : 'Sending'}
+                  </div>
+                )}
               </div>
             </div>
           ))}

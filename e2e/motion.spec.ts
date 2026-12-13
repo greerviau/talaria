@@ -57,7 +57,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       )
       await page.locator('.row').click()
       await expect(page.locator('.skeleton.conversation')).toBeVisible()
-      if (reducedMotion === 'no-preference') await expect.poll(motions).toContain('appear')
+      if (reducedMotion === 'no-preference') await expect.poll(motions).toContain('loading-pulse')
       const input = page.getByLabel('Reply to Hermes')
       await expect(input).toBeDisabled()
       const loadingBounds = await input.boundingBox()
@@ -66,6 +66,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       release()
       await expect(page.locator('.agent')).toBeVisible()
       await expect(page.locator('.arrival')).toHaveCount(0)
+      expect(await page.locator('.history').evaluate((el) => getComputedStyle(el).opacity)).toBe(
+        '1',
+      )
       await expect(input).toBeEditable()
       expect(await input.boundingBox()).toEqual(loadingBounds)
       await pause(650)
@@ -164,7 +167,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       else {
         await expect
           .poll(motions)
-          .toEqual(expect.arrayContaining(['appear', 'lift', 'breathe', 'confirm-send']))
+          .toEqual(expect.arrayContaining(['settle', 'lift', 'breathe', 'confirm-send']))
         expect((await motions()).filter((name) => name === 'enter')).toHaveLength(2)
       }
       await page.keyboard.press('Escape')
@@ -177,3 +180,54 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     }
   })
 }
+
+test('a sent portrait keeps its size until the server copy decodes', async ({ page, server }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  server.core.receive('hermes', {
+    id: randomUUID(),
+    type: 'message',
+    messageId: randomUUID(),
+    text: 'Send me a screenshot.',
+    proactive: true,
+  })
+  await signIn(page, server)
+  await expect(page.locator('.row')).toBeVisible()
+  const buffer = await page.screenshot()
+  await page.locator('.row').click()
+  await expect(page.getByLabel('Reply to Hermes')).toBeEditable()
+  await page
+    .locator('.detail .foot input[type=file]')
+    .setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer })
+  let send!: () => void
+  let download!: () => void
+  const holdSend = new Promise<void>((resolve) => {
+    send = resolve
+  })
+  const holdDownload = new Promise<void>((resolve) => {
+    download = resolve
+  })
+  await page.route('**/api/send', async (route) => {
+    await holdSend
+    await route.continue()
+  })
+  await page.route('**/api/files/*', async (route) => {
+    await holdDownload
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Send message' }).click()
+  const bubble = page.locator('.owner .you')
+  const image = bubble.locator('.picture img')
+  await expect(image).toHaveJSProperty('naturalWidth', 390)
+  const height = await bubble.evaluate((el) => el.clientHeight)
+  expect(height).toBeGreaterThan(420)
+  const request = page.waitForRequest('**/api/files/*')
+  send()
+  await request
+  await expect(bubble.locator('.sent')).toBeVisible()
+  await expect(image).toHaveJSProperty('naturalWidth', 390)
+  expect(await bubble.evaluate((el) => el.clientHeight)).toBe(height)
+  download()
+  await expect(image).toHaveAttribute('src', /^\/api\/files\//)
+  await expect(image).toHaveJSProperty('naturalWidth', 390)
+  expect(await bubble.evaluate((el) => el.clientHeight)).toBe(height)
+})

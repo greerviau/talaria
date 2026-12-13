@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 |
-| --------- | ------- | ------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        |
-| Fable 5.2 | 7       | 8       | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 |
+| --------- | ------- | ------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        |
+| Fable 5.2 | 7       | 8       | 8        | 8        |
 
 ### Round 8
 
@@ -132,6 +132,14 @@ Both judges scored 9b97479 8/10. The delivery gap was gone in the recording. Bot
 The same reply form stays mounted while the conversation loads. The inbox supplies the agent name. The input and both buttons are disabled while waiting. The test compares the input rectangle before and after loading. The draft preview now creates its URL before paint, the check starts with the timestamp, the viewer toolbar fades out earlier and the dark backdrop is stronger.
 
 Kept the static reduced-motion cues and the selected row outline for clarity. Streaming edits update in place so new tokens do not repeatedly fade in. Centering small images follows the earlier decision. The pending image uses local data until its message arrives. Decoding an uncached remote image can still take longer than the send.
+
+Both judges scored 1d406d4 8/10. Opus delayed the image download by 400 ms and saw the bubble shrink from 488px to 104px before growing to 504px. Fable found a blank frame between the skeleton and transcript, plus text showing through the expanding image. The full browser rerun passed. An earlier run exposed a race between closing the revoke dialog and opening it again.
+
+### Round 12
+
+An outgoing reply keeps its local image until the server image decodes. Pending and sent attachments use matching footer heights. A new test holds the upload and download independently and measures all three heights. The transcript remains opaque, and the viewer animates the crop with the image, hides the source thumbnail and fades the background separately. The settings test waits for the first confirmation to close before reopening it.
+
+Kept image metadata and database schema unchanged. Older and incoming images still need to load before their dimensions are known. Serving cached chats before a fresh session check would change offline behavior, so that suggestion stays out of this pass. The earlier decisions on static reduced motion, desktop selection and the Done label still apply.
 
 ## Evidence
 

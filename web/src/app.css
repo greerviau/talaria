@@ -1376,9 +1376,6 @@ dialog > header.flex > button {
   border-radius: 50%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .loading {
-    animation: appear 150ms ease-out;
-  }
   .skeleton {
     animation: loading-pulse 1.3s ease-in-out infinite;
   }
@@ -1396,7 +1393,12 @@ dialog > header.flex > button {
     animation: breathe 1s ease-in-out infinite;
   }
   .history:not(.loading-history) {
-    animation: appear 140ms ease-out;
+    animation: settle 140ms ease-out;
+  }
+  @keyframes settle {
+    from {
+      transform: translateY(3px);
+    }
   }
   .pending,
   .chat .working,
@@ -1413,13 +1415,23 @@ dialog > header.flex > button {
       display 120ms allow-discrete,
       overlay 120ms allow-discrete;
   }
-  dialog:not([open]),
+  dialog:not(.viewer):not([open]),
   dialog:not([open])::backdrop {
     opacity: 0;
   }
   .viewer,
   .viewer::backdrop {
     transition-duration: 180ms;
+  }
+  .viewer,
+  .viewer .canvas {
+    background: transparent;
+  }
+  .viewer::backdrop {
+    background: #0b1515;
+  }
+  .viewer .viewer-tools {
+    background: var(--paper);
   }
   .viewer:not([open]) .viewer-tools {
     opacity: 0;
@@ -1429,7 +1441,7 @@ dialog > header.flex > button {
     animation: appear 100ms 80ms backwards;
   }
   @starting-style {
-    dialog[open],
+    dialog:not(.viewer)[open],
     dialog[open]::backdrop {
       opacity: 0;
     }
@@ -1511,4 +1523,13 @@ dialog > header.flex > button {
   height: 12px;
   border-radius: 6px;
   background: var(--rule);
+}
+
+.pending .file {
+  display: flex;
+  align-items: center;
+}
+.pending .image-info .delivery,
+.pending .file-info .delivery {
+  margin: 0;
 }

@@ -1,5 +1,5 @@
 import { Download, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export function isImage(mime: string) {
   return /^image\/(jpeg|png|gif|webp|avif)$/.test(mime)
@@ -19,11 +19,29 @@ export function ImagePreview({
   url,
   name,
   draft = false,
+  initialUrl,
 }: {
   url: string
   name: string
   draft?: boolean
+  initialUrl?: string
 }) {
+  const [local, setLocal] = useState(initialUrl)
+  useEffect(() => {
+    if (!local) return
+    let disposed = false
+    const remote = new Image()
+    remote.src = url
+    void remote
+      .decode()
+      .then(() => {
+        if (!disposed) setLocal(undefined)
+      })
+      .catch(() => {})
+    return () => {
+      disposed = true
+    }
+  }, [local, url])
   const preview = useRef<HTMLButtonElement>(null)
   const viewer = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
@@ -57,35 +75,49 @@ export function ImagePreview({
   }, [zoom])
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
-  const animatePreview = useCallback((closing: boolean) => {
-    const source = preview.current
-    const image = fullImage.current
-    if (!image || !source || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-    const start = source.getBoundingClientRect()
-    const end = image.parentElement?.getBoundingClientRect()
-    const thumbnail = source.querySelector('img')
-    if (!end?.width || !end.height || !thumbnail?.naturalWidth) return
-    const fit = Math.min(
-      1,
-      end.width / thumbnail.naturalWidth,
-      end.height / thumbnail.naturalHeight,
-    )
-    const x = start.x + start.width / 2 - end.x - end.width / 2
-    const y = start.y + start.height / 2 - end.y - end.height / 2
-    const scale = Math.min(
-      start.width / (thumbnail.naturalWidth * fit),
-      start.height / (thumbnail.naturalHeight * fit),
-      1,
-    )
-    return image.animate(
-      [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }],
-      {
-        duration: 180,
-        easing: closing ? 'ease-in' : 'ease-out',
-        direction: closing ? 'reverse' : 'normal',
-      },
-    )
-  }, [])
+  const animatePreview = useCallback(
+    (closing: boolean) => {
+      const source = preview.current
+      const image = fullImage.current
+      if (!image || !source || !matchMedia('(prefers-reduced-motion: no-preference)').matches)
+        return
+      const start = source.getBoundingClientRect()
+      const end = image.parentElement?.getBoundingClientRect()
+      const thumbnail = source.querySelector('img')
+      if (!end?.width || !end.height || !thumbnail?.naturalWidth) return
+      const fit = Math.min(
+        1,
+        end.width / thumbnail.naturalWidth,
+        end.height / thumbnail.naturalHeight,
+      )
+      const x = start.x + start.width / 2 - end.x - end.width / 2
+      const width = thumbnail.naturalWidth * fit
+      const height = thumbnail.naturalHeight * fit
+      const scale = draft
+        ? Math.max(start.width / width, start.height / height)
+        : Math.min(start.width / width, start.height / height)
+      // Draft thumbnails use object-fit cover with the image aligned to the top.
+      const y = start.y + (draft ? height * scale : start.height) / 2 - end.y - end.height / 2
+      const top = (end.height - height) / 2
+      const side = (end.width - start.width / scale) / 2
+      const bottom = end.height - top - start.height / scale
+      return image.animate(
+        [
+          {
+            transform: `translate(${x}px, ${y}px) scale(${scale})`,
+            clipPath: `inset(${top}px ${side}px ${bottom}px round 12px)`,
+          },
+          { transform: 'none', clipPath: 'inset(0px round 0px)' },
+        ],
+        {
+          duration: 180,
+          easing: closing ? 'ease-in' : 'ease-out',
+          direction: closing ? 'reverse' : 'normal',
+        },
+      )
+    },
+    [draft],
+  )
   useLayoutEffect(() => {
     if (!open) return
     const animation = animatePreview(false)
@@ -97,6 +129,7 @@ export function ImagePreview({
       <button
         type="button"
         ref={preview}
+        style={{ opacity: open ? 0 : undefined }}
         className={draft ? 'thumbnail' : 'picture'}
         aria-label={`Preview ${name}`}
         onClick={() => {
@@ -105,7 +138,7 @@ export function ImagePreview({
           viewer.current?.showModal()
         }}
       >
-        <img src={url} alt="" onError={() => setFailed(true)} />
+        <img src={local ?? url} alt="" onError={() => setFailed(true)} />
       </button>
       <dialog
         className="viewer"
@@ -164,7 +197,12 @@ export function ImagePreview({
                   toggleZoom(event.detail ? { x: event.clientX, y: event.clientY } : undefined)
                 }
               >
-                <img ref={fullImage} src={url} alt="" onError={() => setViewerError(true)} />
+                <img
+                  ref={fullImage}
+                  src={local ?? url}
+                  alt=""
+                  onError={() => setViewerError(true)}
+                />
               </button>
             )}
           </div>
