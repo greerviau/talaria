@@ -31,8 +31,8 @@ export function ImagePreview({
   const [viewerError, setViewerError] = useState(false)
   function toggleZoom(point?: { x: number; y: number }) {
     if (zoom) return setZoom(undefined)
-    const box = canvas.current
     const img = fullImage.current
+    const box = img?.parentElement
     if (!box || !img?.naturalWidth) return
     const scale = Math.min(
       1,

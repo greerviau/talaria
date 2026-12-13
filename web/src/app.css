@@ -445,8 +445,6 @@ mark {
   gap: 12px;
   font-size: 14px;
   padding: 8px 0;
-  margin-top: 8px;
-  border-top: 1px solid var(--rule);
   font-weight: 600;
   min-height: var(--control-size);
   color: inherit;
@@ -576,6 +574,8 @@ label.preference {
   cursor: pointer;
 }
 .preference input {
+  align-self: flex-start;
+  margin-top: 2px;
   flex: none;
   width: 22px;
   height: 22px;
@@ -833,6 +833,9 @@ label.preference {
 .primary:disabled {
   color: var(--metadata);
   background: var(--rule);
+}
+:where(.compose-box) .primary:disabled {
+  background: transparent;
 }
 .primary:focus-visible {
   outline-color: var(--on-action);
@@ -1108,7 +1111,7 @@ input::placeholder {
   padding: 8px;
 }
 .you .picture {
-  margin-left: auto;
+  margin-inline: auto;
 }
 .you .sr-only + .picture {
   margin-top: 0;
@@ -1135,9 +1138,15 @@ input::placeholder {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.file-info {
+  margin-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+.you > .sr-only + .file-info {
+  margin-top: 0;
+  border-top: none;
+}
 .image-info .file {
-  border: none;
-  margin: 0;
   gap: 8px;
   padding: 0;
 }
@@ -1192,11 +1201,20 @@ input::placeholder {
   white-space: normal;
 }
 .viewer-tools a {
+  color: inherit;
   display: grid;
   place-items: center;
   min-width: var(--control-size);
   min-height: var(--control-size);
   border-radius: 12px;
+}
+@media (hover: hover) {
+  .viewer-tools a:hover {
+    background: var(--rule);
+  }
+}
+.viewer-tools a:active {
+  background: var(--rule);
 }
 .canvas {
   flex: 1;
@@ -1204,7 +1222,11 @@ input::placeholder {
   overflow: auto;
   background: var(--panel);
   overscroll-behavior: contain;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.canvas:not(.zoom) {
+  padding: 8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+    calc(8px + env(safe-area-inset-left));
 }
 .zoom-target {
   width: 100%;

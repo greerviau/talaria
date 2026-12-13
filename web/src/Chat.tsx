@@ -146,6 +146,7 @@ function Transcript({
     <div className="history">
       <div
         ref={scroll}
+        tabIndex={-1}
         className="scroll chat"
         onScroll={(event) => {
           const box = event.currentTarget
@@ -217,7 +218,10 @@ function Transcript({
           className="latest outline"
           onClick={() => {
             const box = scroll.current
-            if (box) box.scrollTop = box.scrollHeight
+            if (box) {
+              box.scrollTop = box.scrollHeight
+              box.focus({ preventScroll: true })
+            }
           }}
         >
           Latest

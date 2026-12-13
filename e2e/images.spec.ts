@@ -146,3 +146,47 @@ test('received portraits fit the transcript and small images retain their natura
     await page.getByRole('button', { name: 'Back' }).tap()
   }
 })
+
+test('document-only, captioned and mixed attachments align timestamps with downloads', async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server)
+  const screenshot = await page.locator('.wordmark').screenshot()
+  const doc = {
+    name: 'notes.txt',
+    mime: 'text/plain',
+    data: Buffer.from('Notes').toString('base64'),
+  }
+  const image = { name: 'logo.png', mime: 'image/png', data: screenshot.toString('base64') }
+  const { core } = server
+  const { chatId } = core.send({ id: crypto.randomUUID(), text: '', files: [doc] })
+  for (const [text, files] of [
+    ['Here are my edits.', [doc]],
+    ['Both files', [image, doc]],
+  ] as const) {
+    core.receive('hermes', {
+      id: crypto.randomUUID(),
+      type: 'complete',
+      chatId,
+      outcome: 'success',
+    })
+    core.send({ id: crypto.randomUUID(), chatId, text, files: [...files] })
+  }
+  await page.getByRole('button', { name: /Working/ }).tap()
+  await page.locator('.row').tap()
+  const rows = page.locator('.file-info')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toHaveCSS('border-top-width', '0px')
+  for (const row of await rows.all()) {
+    const delta = await row.evaluate((el) => {
+      const center = (tag: string) => {
+        const rect = el.querySelector(tag)?.getBoundingClientRect()
+        return rect ? rect.y + rect.height / 2 : Number.NaN
+      }
+      return Math.abs(center('time') - center('a'))
+    })
+    expect(delta).toBeLessThan(1)
+  }
+  await captureScreen(page, 'documents')
+})

@@ -4,6 +4,11 @@ Both reviewers must score the same build at least 9/10. Each review uses a fresh
 
 The first review attempt was cancelled before scoring when the work was scheduled to move to mark-01. Work resumed on Hermes.
 
+| Reviewer  | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
+| --------- | ------- | ------- | ------- | ------- | ------- | ------- |
+| Opus 5.5  | 7       | 7       | 8       | 8       | 8       | 8       |
+| Fable 5.2 | 8       | 8       | 7       | 8       | 8       | 8       |
+
 ## Round 1
 
 The first pass separated the desktop inbox from the reading pane, aligned both composers, distinguished disabled actions and grouped approval controls. It added a shortcut to focus the new conversation field, loading and empty states, keyboard focus restoration and selection of individual search hits.
@@ -68,6 +73,14 @@ Both judges wanted a shorter image footer and more control over zoom. Opus raise
 
 Preview height now depends on viewport width. A regression test focuses Reply and shrinks the viewport from 844px to 480px without changing the portrait height. The sent image timestamp shares the download row. The viewer fits images without enlarging small originals and can zoom to device resolution for large screenshots. Done has a text label from 360px, and narrower phones keep the accessible check button.
 
+Opus and Fable each scored 8a26084 **8/10**. All 29 browser tests, 20 web unit tests and 16 screenshot audits passed. Lint and typecheck passed.
+
+Opus identified an uneven divider and timestamp in document rows. Fable wanted less emphasis on disabled Send, consistent viewer controls and space around the fitted image. Both raised phone rotation and header tradeoffs. Testing used Chromium rather than physical phone hardware.
+
+## Round 7
+
+The document divider now spans the file and timestamp. A document without a caption has no leading divider. The new browser test measures alignment in document-only, captioned and mixed messages. The viewer has an inset in fit mode, matching toolbar controls and a centered outgoing preview. Disabled Send uses a muted icon. Latest restores keyboard focus to the transcript.
+
 ## Evidence
 
 | View           | Before                                          | After                                                                                                      |
@@ -78,5 +91,7 @@ Preview height now depends on viewport width. A regression test focuses Reply an
 | Draft          | [Filename](ui-review/before/draft.png)          | [Thumbnail](ui-review/after/draft.png)                                                                     |
 | Outgoing image | [Download link](ui-review/before/sent.png)      | [Portrait](ui-review/after/sent.png) and [viewer](ui-review/after/viewer.png)                              |
 | Incoming image |                                                 | [Portrait](ui-review/after/received.png) and [landscape in both directions](ui-review/after/landscape.png) |
+
+The [mixed attachment capture](ui-review/after/documents.png) shows the three document layouts.
 
 The baseline uses d0680cc. The captures use synthetic data and local time. To capture the current build, run `npm run build -w web` and `CAPTURE_DIR=/tmp/talaria-ui npm run browser -- screenshots images`. The tests use a temporary server and an in-memory database.
