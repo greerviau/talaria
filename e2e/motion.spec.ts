@@ -1,0 +1,120 @@
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { expect } from '@playwright/test'
+import { signIn, test } from './fixture.ts'
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`conversation activity with motion preference ${reducedMotion}`, async ({
+    browser,
+    server,
+  }) => {
+    const dir = process.env.MOTION_DIR
+    const viewport = { width: 390, height: 844 }
+    const context = await browser.newContext({
+      viewport,
+      reducedMotion,
+      recordVideo: dir ? { dir, size: viewport } : undefined,
+    })
+    const page = await context.newPage()
+    const video = page.video()
+    const pause = async (ms: number) => {
+      if (dir) await delay(ms)
+    }
+    const { core } = server
+    const { chatId } = core.send({ id: randomUUID(), text: 'When is the next backup?' })
+    core.action(chatId, 'rename', 'Backup schedule')
+    core.receive('hermes', {
+      id: randomUUID(),
+      type: 'message',
+      messageId: randomUUID(),
+      chatId,
+      text: 'Tonight at **02:00**.',
+    })
+    core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
+    try {
+      await page.addInitScript(() => {
+        document.addEventListener('animationstart', (event) => {
+          document.documentElement.dataset.motion = `${document.documentElement.dataset.motion ?? ''} ${event.animationName}`
+        })
+      })
+      const motions = () =>
+        page.evaluate(() => document.documentElement.dataset.motion?.trim().split(' ') ?? [])
+      await signIn(page, server)
+      await expect(page.locator('.row')).toBeVisible()
+      await pause(450)
+      const screenshot = await page.screenshot()
+      let release!: () => void
+      const loading = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.route(
+        `**/api/chats/${chatId}`,
+        async (route) => {
+          await loading
+          await route.continue()
+        },
+        { times: 1 },
+      )
+      await page.locator('.row').click()
+      await expect(page.locator('.skeleton.conversation')).toBeVisible()
+      await pause(950)
+      release()
+      await expect(page.locator('.agent')).toBeVisible()
+      await expect(page.locator('.arrival')).toHaveCount(0)
+      await pause(650)
+      const input = page.getByLabel('Reply to Hermes')
+      await input.fill('And the last one?')
+      await pause(480)
+      await page.route('**/api/send', async (route) => {
+        await pause(640)
+        await route.continue()
+      })
+      await input.press('Enter')
+      await expect(page.locator('.arrival .sent')).toBeVisible()
+      await expect(page.locator('.by.working')).toBeVisible()
+      await pause(1650)
+      const messageId = randomUUID()
+      core.receive('hermes', {
+        id: randomUUID(),
+        type: 'message',
+        chatId,
+        messageId,
+        text: 'The last backup',
+      })
+      await expect(page.locator('.streaming')).toBeVisible()
+      await pause(640)
+      core.receive('hermes', {
+        id: randomUUID(),
+        type: 'edit',
+        chatId,
+        messageId,
+        text: 'The last backup finished at **02:12**.',
+      })
+      await expect(page.locator('.streaming strong')).toHaveText('02:12')
+      await pause(850)
+      core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
+      await expect(page.locator('.streaming, .by.working')).toHaveCount(0)
+      await page
+        .locator('.detail .foot input[type=file]')
+        .setInputFiles({ name: 'inbox.png', mimeType: 'image/png', buffer: screenshot })
+      await pause(550)
+      await page.locator('.thumbnail').click()
+      await expect(page.locator('.viewer[open] img')).toBeVisible()
+      await pause(900)
+      if (reducedMotion === 'reduce') expect(await motions()).toEqual([])
+      else {
+        await expect
+          .poll(motions)
+          .toEqual(expect.arrayContaining(['appear', 'lift', 'breathe', 'confirm-send', 'expand']))
+        expect((await motions()).filter((name) => name === 'enter')).toHaveLength(3)
+      }
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.thumbnail')).toBeFocused()
+      await pause(450)
+    } finally {
+      await context.close()
+      if (video) await video.saveAs(`${dir}/${reducedMotion}.webm`)
+      await video?.delete()
+    }
+  })
+}

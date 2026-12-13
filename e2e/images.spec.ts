@@ -19,7 +19,7 @@ test('preview a screenshot before and after sending without downloading it', asy
   await signIn(page, server)
   await expect(page.locator('.row')).toHaveCount(4)
   await page.emulateMedia({ colorScheme: 'dark' })
-  const screenshot = await page.screenshot()
+  const screenshot = await page.screenshot({ animations: 'disabled' })
   await page.emulateMedia({ colorScheme: 'light' })
   const file = { name: 'inbox.png', mimeType: 'image/png', buffer: screenshot }
   const attach = page.locator('.side input[type=file]')
@@ -67,7 +67,7 @@ test('landscape attachments fill the available width in both directions', async 
 }) => {
   await signIn(page, server)
   await page.setViewportSize({ width: 844, height: 390 })
-  const screenshot = await page.screenshot()
+  const screenshot = await page.screenshot({ animations: 'disabled' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page
     .locator('.side input[type=file]')

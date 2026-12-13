@@ -44,7 +44,7 @@ export async function capture(page: Page, text: string) {
 export async function captureScreen(page: Page, name: string) {
   if (!process.env.CAPTURE_DIR) return
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: `${process.env.CAPTURE_DIR}/${name}.png` })
+  await page.screenshot({ animations: 'disabled', path: `${process.env.CAPTURE_DIR}/${name}.png` })
   if (process.env.AUDIT && process.env.AXE) {
     if (!(await page.evaluate(() => 'axe' in window)))
       await page.evaluate(readFileSync(process.env.AXE, 'utf8'))

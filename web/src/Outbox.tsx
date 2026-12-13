@@ -94,6 +94,13 @@ export function Outbox({ device }: { device: string }) {
         </>
       ) : (
         <>
+          {!offline && (
+            <span className="activity" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
           {offline ? 'Offline' : 'Sending'}
           {entries.length > 0 && ` - ${entries.length} queued`}
         </>

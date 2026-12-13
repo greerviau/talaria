@@ -1,13 +1,4 @@
-import {
-  ArchiveRestore,
-  ArrowLeft,
-  Check,
-  Copy,
-  Download,
-  Ellipsis,
-  FileText,
-  Loader,
-} from 'lucide-react'
+import { ArchiveRestore, ArrowLeft, Check, Copy, Download, Ellipsis, FileText } from 'lucide-react'
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -16,6 +7,7 @@ import { api, chatPath, type Detail, errorText, type Message, post, refresh } fr
 import { Composer } from './Composer.tsx'
 import { ImagePreview, isImage } from './ImagePreview.tsx'
 import { dayLabel, Time } from './Inbox.tsx'
+import { Loading } from './Loading.tsx'
 import { useResource } from './live.ts'
 import { Prompt } from './Prompt.tsx'
 
@@ -75,6 +67,15 @@ const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
   )
 })
 
+function SentTime({ date }: { date: number }) {
+  return (
+    <div className="sent">
+      <Time date={date} />
+      <Check size={15} aria-label="Sent" role="img" />
+    </div>
+  )
+}
+
 export function Files({ files, sentAt }: Pick<Message, 'files'> & { sentAt?: number }) {
   return files.map((file) => {
     const url = `/api/files/${encodeURIComponent(file.id)}`
@@ -94,7 +95,7 @@ export function Files({ files, sentAt }: Pick<Message, 'files'> & { sentAt?: num
                   : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
             </span>
           </a>
-          {sentAt !== undefined && file === files.at(-1) && <Time date={sentAt} />}
+          {sentAt !== undefined && file === files.at(-1) && <SentTime date={sentAt} />}
         </div>
       </Fragment>
     )
@@ -122,6 +123,7 @@ function Transcript({
   follow: React.RefObject<boolean>
   photoUrl?: string
 }) {
+  const [historyLength] = useState(chat.messages.length)
   const [behind, setBehind] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -169,14 +171,14 @@ function Transcript({
                 {newDay && <div className="day">{dayLabel(message.created)}</div>}
                 <div
                   ref={match ? target : null}
-                  className={`${message.author} ${match ? 'match' : ''}`}
+                  className={`${message.author} ${index >= historyLength ? 'arrival' : ''} ${match ? 'match' : ''}`}
                 >
                   {owner ? (
                     <div className="you">
                       <span className="sr-only">You</span>
                       {message.text && <span>{message.text}</span>}
                       <Files files={message.files} sentAt={message.created} />
-                      {!message.files.length && <Time date={message.created} />}
+                      {!message.files.length && <SentTime date={message.created} />}
                     </div>
                   ) : (
                     <>
@@ -198,7 +200,11 @@ function Transcript({
           })}
           {chat.state === 'working' && chat.messages.at(-1)?.author === 'owner' && (
             <p className="by working">
-              <Loader size={18} aria-hidden="true" />
+              <span className="activity" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
               {chat.agentName} is working
             </p>
           )}
@@ -458,6 +464,7 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
           {failure || errorText(error)}
         </p>
       )}
+      {!chat && error === undefined && <Loading label="Loading conversation..." conversation />}
       {chat && (
         <>
           <Transcript

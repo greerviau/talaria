@@ -4,6 +4,7 @@ import { Login, Settings } from './Account.tsx'
 import { errorText, restore, type Session } from './api.ts'
 import { Chat } from './Chat.tsx'
 import { Inbox } from './Inbox.tsx'
+import { Loading } from './Loading.tsx'
 import { useLive } from './live.ts'
 import { Outbox } from './Outbox.tsx'
 import './app.css'
@@ -177,9 +178,7 @@ export function App() {
         </button>
       </div>
     ) : (
-      <p className="empty" aria-live="polite">
-        Opening Talaria...
-      </p>
+      <Loading label="Opening Talaria..." />
     )
   const notice = (update || installFailed) && (
     <div className="notice">

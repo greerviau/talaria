@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { opensNewConversations, Wordmark } from './Account.tsx'
 import { type Conversation, errorText, type Hit } from './api.ts'
 import { Composer } from './Composer.tsx'
+import { Loading } from './Loading.tsx'
 import { useResource } from './live.ts'
 
 const states = { inbox: 'Inbox', working: 'Working', done: 'Done' }
@@ -230,11 +231,7 @@ export function Inbox({
           </div>
           <div className="scroll results">
             {!term && <p className="empty">Search messages across Inbox, Working and Done.</p>}
-            {term && !hits.value && hits.error === undefined && (
-              <p className="empty" aria-live="polite">
-                Searching...
-              </p>
-            )}
+            {term && !hits.value && hits.error === undefined && <Loading label="Searching..." />}
             {hits.error !== undefined && (
               <p className="empty" role="alert">
                 {errorText(hits.error)}
@@ -295,11 +292,7 @@ export function Inbox({
             ))}
           </nav>
           <div className="scroll" key={view}>
-            {!chats && list.error === undefined && (
-              <p className="empty" aria-live="polite">
-                Loading conversations...
-              </p>
-            )}
+            {!chats && list.error === undefined && <Loading label="Loading conversations..." />}
             {list.error !== undefined && (
               <p className="empty" role="alert">
                 {errorText(list.error)}
