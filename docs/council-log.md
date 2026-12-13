@@ -4,10 +4,10 @@ Both reviewers must score the same build at least 9/10. Each review uses a fresh
 
 The first review attempt was cancelled before scoring when the work was scheduled to move to mark-01. Work resumed on Hermes.
 
-| Reviewer  | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
-| --------- | ------- | ------- | ------- | ------- | ------- | ------- |
-| Opus 5.5  | 7       | 7       | 8       | 8       | 8       | 8       |
-| Fable 5.2 | 8       | 8       | 7       | 8       | 8       | 8       |
+| Reviewer  | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 | Round 7 |
+| --------- | ------- | ------- | ------- | ------- | ------- | ------- | ------- |
+| Opus 5.5  | 7       | 7       | 8       | 8       | 8       | 8       | 8       |
+| Fable 5.2 | 8       | 8       | 7       | 8       | 8       | 8       | 8       |
 
 ## Round 1
 
@@ -80,6 +80,21 @@ Opus identified an uneven divider and timestamp in document rows. Fable wanted l
 ## Round 7
 
 The document divider now spans the file and timestamp. A document without a caption has no leading divider. The new browser test measures alignment in document-only, captioned and mixed messages. The viewer has an inset in fit mode, matching toolbar controls and a centered outgoing preview. Disabled Send uses a muted icon. Latest restores keyboard focus to the transcript.
+
+Opus and Fable each scored dbb9e32 **8/10**. Both reviewed screenshots and source. The builder ran all 30 browser tests, 20 web unit tests, 17 screenshot audits, lint and typecheck. All passed.
+
+## Decision
+
+Stopped after round 7 with diminishing returns. Both scores stayed at 8 for four successive rounds. The 9/10 threshold was not met. No push or PR.
+
+Round 6 asked for centered portraits and a shorter Done label. Round 7 asked for left-aligned narrow images and the full Mark done label at the same widths. Earlier reviewers alternately requested less zoom and more detail. The current design keeps the full portrait visible on the tested 390px phone, gives titles room, and lets the viewer enlarge high-resolution images. Further changes to those tradeoffs need evidence from actual phone use.
+
+Open findings from round 7 include the following.
+
+- Opus flagged a pre-existing sign-out risk. Sign out clears local drafts and queued messages without warning. A conditional confirmation would need to check pending writes and queued sends across tabs. The current tests verify clearing drafts, not a confirmation flow.
+- Both reviewers wanted more consistent caption and file insets, file sizes in drafts and sent images, and clearer blocked-notification guidance. Fable also wanted stronger dark dialog contrast, an outline around the expanded image, clearer selection and count cues, and a different home action.
+- Opus suggested earlier attachment size checks, drag and drop, preview retry, and confirmation for permanent approvals and queued-message discard. Late-loading images moving search results remains unverified.
+- Fable proposed moving Stop into the composer. It remains separate so Stop and Send can both be available during a run. The server-derived title remains unchanged for the reasons in round 5.
 
 ## Evidence
 
