@@ -92,11 +92,18 @@ export function Settings({
         refresh()
       }
     } catch (error) {
+      if (device.id !== session.id) throw error
       setError(errorText(error))
     }
   }
   return (
-    <dialog ref={dialog} aria-labelledby="settings" onClose={close}>
+    <dialog
+      ref={dialog}
+      aria-labelledby="settings"
+      onClose={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+    >
       <header className="flex">
         <h2 id="settings">Settings</h2>
         <button

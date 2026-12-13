@@ -105,3 +105,43 @@ test('shows day boundaries, respects Markdown alignment and confirms changes', a
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.locator('.row')).toHaveCount(0)
 })
+
+test('search preserves the open conversation and failed device revocation stays in Settings', async ({
+  page,
+  server,
+}) => {
+  server.core.receive('hermes', {
+    type: 'message',
+    id: randomUUID(),
+    messageId: randomUUID(),
+    proactive: true,
+    text: 'Current conversation',
+  })
+  await page.route('**/api/devices', (route) =>
+    route.fulfill({ json: [{ id: 'other', name: 'Tablet', lastSeen: Date.now() }] }),
+  )
+  await page.route('**/api/devices/other', (route) =>
+    route.fulfill({ status: 503, json: { error: 'Try again later' } }),
+  )
+  await signIn(page, server)
+  await page.locator('.row').click()
+  const reply = page.getByLabel('Reply to Hermes')
+  await reply.fill('Keep this draft')
+  const path = page.url()
+  await page.getByRole('button', { name: 'Search conversations' }).click()
+  await expect(reply).toHaveValue('Keep this draft')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(path)
+  await expect(reply).toHaveValue('Keep this draft')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const revoke = page.getByRole('button', { name: 'Revoke', exact: true })
+  await revoke.click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await revoke.click()
+  const confirmation = page.getByRole('dialog', { name: 'Revoke access?' })
+  await confirmation.getByRole('button', { name: 'Revoke' }).click()
+  await expect(confirmation.getByRole('alert')).toHaveText('Try again later')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+})

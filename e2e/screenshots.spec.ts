@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
-import { signIn, test } from './fixture.ts'
+import { captureScreen, signIn, test } from './fixture.ts'
 
 test('capture synthetic conversations', async ({ page, server }) => {
   const dir = process.env.CAPTURE_DIR
@@ -63,13 +62,7 @@ test('capture synthetic conversations', async ({ page, server }) => {
   await signIn(page, server)
   async function shot(name: string, width: number) {
     await page.setViewportSize({ width, height: width >= 880 ? 800 : 844 })
-    await page.evaluate(() => document.fonts.ready)
-    await page.screenshot({ path: `${dir}/${name}.png` })
-    if (process.env.AUDIT && process.env.AXE) {
-      if (!(await page.evaluate(() => 'axe' in window)))
-        await page.evaluate(readFileSync(process.env.AXE, 'utf8'))
-      console.log(name, await page.evaluate(readFileSync(process.env.AUDIT, 'utf8')))
-    }
+    await captureScreen(page, name)
   }
   await expect(page.locator('.row')).toHaveCount(5)
   await shot('home', 1280)

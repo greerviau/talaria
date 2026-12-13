@@ -78,7 +78,9 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
   }
   function search(active: boolean) {
     cancelOpen()
-    if (active) history.pushState({ searching: true }, '', '/')
+    if (id && window.matchMedia('(min-width: 880px)').matches) {
+      history.replaceState({ ...history.state, searching: active }, '', location.href)
+    } else if (active) history.pushState({ searching: true }, '', '/')
     else history.replaceState({}, '', '/')
     setRoute(route())
   }

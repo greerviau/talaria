@@ -25,7 +25,7 @@ const empty = {
   done: 'Mark a conversation Done to keep it here.',
 }
 const reasons = {
-  reply: [Reply, 'Reply'],
+  reply: [Reply, 'New reply'],
   approval: [ShieldAlert, 'Approval needed'],
   clarify: [MessageCircleQuestionMark, 'Question'],
   failure: [CircleAlert, 'Run failed'],
@@ -54,9 +54,7 @@ export function Time({ date, relative }: { date: number; relative?: boolean }) {
   const day = dayLabel(date)
   const label =
     !relative || day === 'Today'
-      ? time
-          .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
-          .replace(/^0(?=\d)/, '')
+      ? time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
       : day
   return (
     <time dateTime={time.toISOString()} title={time.toLocaleString()}>

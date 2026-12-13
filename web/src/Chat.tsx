@@ -1,16 +1,58 @@
-import { ArrowLeft, Check, Ellipsis, FileText, Loader, Reply } from 'lucide-react'
+import {
+  ArchiveRestore,
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  Ellipsis,
+  FileText,
+  Loader,
+} from 'lucide-react'
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ActionDialog } from './ActionDialog.tsx'
 import { api, chatPath, type Detail, errorText, type Message, post, refresh } from './api.ts'
 import { Composer } from './Composer.tsx'
+import { ImagePreview, isImage } from './ImagePreview.tsx'
 import { dayLabel, Time } from './Inbox.tsx'
 import { useResource } from './live.ts'
 import { Prompt } from './Prompt.tsx'
 
 const plugins = [remarkGfm]
+function CodeBlock({ children }: { children?: React.ReactNode }) {
+  const code = useRef<HTMLPreElement>(null)
+  const [feedback, setFeedback] = useState('')
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(''), 2000)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
+  return (
+    <div className="code-block">
+      <pre ref={code}>{children}</pre>
+      <button
+        type="button"
+        aria-label="Copy code"
+        title="Copy code"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(code.current?.textContent ?? '')
+            setFeedback('Copied')
+          } catch {
+            setFeedback('Copy failed')
+          }
+        }}
+      >
+        {feedback === 'Copied' ? <Check size={18} /> : <Copy size={18} />}
+      </button>
+      <span aria-live="polite">{feedback}</span>
+    </div>
+  )
+}
+
 const components = {
+  pre: CodeBlock,
   table: ({ children }: { children?: React.ReactNode }) => (
     <section className="table-wrap" aria-label="Message table">
       <table>{children}</table>
@@ -36,34 +78,27 @@ const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
 export function Files({ files }: Pick<Message, 'files'>) {
   return files.map((file) => {
     const url = `/api/files/${encodeURIComponent(file.id)}`
+    const image = isImage(file.mime)
     return (
-      <a key={file.id} className="file" href={url} download={file.name}>
-        {/^image\/(jpeg|png|gif|webp|avif)$/.test(file.mime) ? (
-          <img src={url} alt="" />
-        ) : (
-          <FileText size={22} />
-        )}
-        {file.name}
-        <span>{file.size < 1024 ? `${file.size} B` : `${Math.ceil(file.size / 1024)} KB`}</span>
-      </a>
+      <Fragment key={file.id}>
+        {image && <ImagePreview url={url} name={file.name} />}
+        <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
+          {image ? <Download size={18} /> : <FileText size={22} />}
+          {file.name}
+          <span>{file.size < 1024 ? `${file.size} B` : `${Math.ceil(file.size / 1024)} KB`}</span>
+        </a>
+      </Fragment>
     )
   })
 }
 
-function Avatar({ name, src, choose }: { name: string; src?: string; choose: () => void }) {
+function Avatar({ name, src }: { name: string; src?: string }) {
   const [failed, setFailed] = useState<string>()
   return (
-    <button
-      type="button"
-      className="change-photo"
-      aria-label={`Change ${name} photo`}
-      onClick={choose}
-    >
-      <span className="avatar">
-        {Array.from(name.trim())[0]?.toUpperCase()}
-        {src && failed !== src && <img alt="" src={src} onError={() => setFailed(src)} />}
-      </span>
-    </button>
+    <span className="avatar" aria-hidden="true">
+      {Array.from(name.trim())[0]?.toUpperCase()}
+      {src && failed !== src && <img alt="" src={src} onError={() => setFailed(src)} />}
+    </span>
   )
 }
 
@@ -71,20 +106,17 @@ function Transcript({
   chat,
   messageId,
   follow,
-  fail,
+  photoUrl,
 }: {
   chat: Detail
   messageId?: string
   follow: React.RefObject<boolean>
-  fail: (error: string) => void
+  photoUrl?: string
 }) {
   const [behind, setBehind] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const target = useRef<HTMLDivElement>(null)
-  const photo = useRef<HTMLInputElement>(null)
-  const [revision, setRevision] = useState(0)
-  const photoPath = `/agents/${encodeURIComponent(chat.agentId)}/photo`
   useLayoutEffect(() => {
     const box = scroll.current
     if (!box || !content.current) return
@@ -113,24 +145,6 @@ function Transcript({
         }}
       >
         <div className="transcript" ref={content}>
-          <input
-            ref={photo}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            hidden
-            onChange={async (event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (!file) return
-              try {
-                await api(photoPath, { method: 'PUT', body: file })
-                setRevision((value) => value + 1)
-                refresh()
-              } catch (error) {
-                fail(errorText(error))
-              }
-            }}
-          />
           {chat.messages.map((message, index) => {
             const previous = chat.messages[index - 1]
             const newDay =
@@ -149,6 +163,7 @@ function Transcript({
                 >
                   {owner ? (
                     <div className="you">
+                      <span className="sr-only">You</span>
                       {message.text}
                       <Files files={message.files} />
                       <Time date={message.created} />
@@ -157,11 +172,7 @@ function Transcript({
                     <>
                       {agent && (
                         <div className="by">
-                          <Avatar
-                            name={chat.agentName}
-                            src={chat.hasPhoto ? `/api${photoPath}?v=${revision}` : undefined}
-                            choose={() => photo.current?.click()}
-                          />
+                          <Avatar name={chat.agentName} src={photoUrl} />
                           {chat.agentName} <Time date={message.created} />
                         </div>
                       )}
@@ -182,7 +193,12 @@ function Transcript({
             </p>
           )}
           {chat.prompts.map((prompt) => (
-            <Prompt key={prompt.requestId} chatId={chat.id} prompt={prompt} />
+            <Prompt
+              key={prompt.requestId}
+              chatId={chat.id}
+              prompt={prompt}
+              agent={chat.agentName}
+            />
           ))}
         </div>
       </div>
@@ -213,6 +229,9 @@ type ChatProps = {
 export function Chat({ device, id, messageId, close, visible }: ChatProps) {
   const path = chatPath(id)
   const { value: chat, error } = useResource<Detail>(path)
+  const photo = useRef<HTMLInputElement>(null)
+  const [revision, setRevision] = useState(0)
+  const photoPath = `/agents/${encodeURIComponent(chat?.agentId ?? '')}/photo`
   const [failure, fail] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const back = useRef<HTMLButtonElement>(null)
@@ -258,6 +277,7 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
       fail('')
       if (action !== 'rename' && action !== 'stop') close()
     } catch (error) {
+      if (action === 'rename' || action === 'delete') throw error
       fail(errorText(error))
     } finally {
       refresh()
@@ -268,11 +288,29 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
   const done = chat?.state === 'done'
   return (
     <section className="detail" aria-label="Conversation">
+      <input
+        ref={photo}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (!file) return
+          try {
+            await api(photoPath, { method: 'PUT', body: file })
+            setRevision((value) => value + 1)
+            refresh()
+          } catch (error) {
+            fail(errorText(error))
+          }
+        }}
+      />
       <header className="heading">
         <button type="button" ref={back} className="back" aria-label="Back" onClick={close}>
           <ArrowLeft size={22} />
         </button>
-        <h1 ref={heading} tabIndex={-1}>
+        <h1 title={chat?.title} ref={heading} tabIndex={-1}>
           {chat?.title ??
             (error === undefined ? 'Loading conversation...' : 'Conversation unavailable')}
         </h1>
@@ -285,7 +323,7 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
           >
             {done ? (
               <>
-                <Reply size={18} />
+                <ArchiveRestore size={18} />
                 Reopen
               </>
             ) : (
@@ -306,10 +344,12 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
                 setMenu(false)
             }}
             onKeyDown={(event) => {
-              if (menu && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+              if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
                 event.preventDefault()
                 const items =
                   event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=menuitem]')
+                if (event.key === 'Home') return items[0]?.focus()
+                if (event.key === 'End') return items[items.length - 1]?.focus()
                 const index = Array.from(items).indexOf(document.activeElement as HTMLButtonElement)
                 items[
                   (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
@@ -347,9 +387,22 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
                   role="menuitem"
                   tabIndex={-1}
                   type="button"
+                  className="delete"
                   onClick={() => request('delete')}
                 >
                   Delete
+                </button>
+                <button
+                  role="menuitem"
+                  tabIndex={-1}
+                  type="button"
+                  onClick={() => {
+                    trigger.current?.focus()
+                    setMenu(false)
+                    photo.current?.click()
+                  }}
+                >
+                  Change {chat.agentName} photo
                 </button>
               </div>
             )}
@@ -393,7 +446,12 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
       )}
       {chat && (
         <>
-          <Transcript chat={chat} messageId={messageId} follow={follow} fail={fail} />
+          <Transcript
+            chat={chat}
+            messageId={messageId}
+            follow={follow}
+            photoUrl={chat.hasPhoto ? `/api${photoPath}?v=${revision}` : undefined}
+          />
           <Composer
             device={device}
             waiting={waiting}

@@ -128,6 +128,7 @@ main {
   background: currentColor;
 }
 .count {
+  color: var(--ink);
   font-size: var(--metadata-size);
   line-height: 20px;
   padding: 0 6px;
@@ -135,6 +136,7 @@ main {
   border-radius: 6px;
 }
 [aria-pressed="true"] .count {
+  color: var(--action);
   background: var(--selection);
 }
 .scroll {
@@ -290,7 +292,7 @@ label {
   font-size: 14px;
 }
 .attachments {
-  max-height: 16dvh;
+  max-height: max(80px, 20dvh);
   overflow: auto;
 }
 .remove {
@@ -323,8 +325,10 @@ mark {
   flex: 1;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
-  max-height: 20dvh;
-  overflow: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .heading button {
   font-size: 14px;
@@ -345,13 +349,16 @@ mark {
   position: absolute;
   right: 0;
   top: 48px;
+  width: min(256px, 85vw);
+  overflow-wrap: anywhere;
+  text-align: left;
   background: var(--paper);
   border: 1px solid var(--edge);
   padding: 8px;
   border-radius: 12px;
   z-index: 2;
 }
-.menu button:where(:last-child) {
+.menu .delete {
   color: var(--failure);
 }
 .menu button {
@@ -402,9 +409,7 @@ mark {
 .agent:first-of-type .by {
   margin-top: 0;
 }
-.change-photo {
-  margin: -12px;
-}
+
 .avatar {
   display: grid;
   place-items: center;
@@ -443,11 +448,6 @@ mark {
   margin-left: auto;
   white-space: nowrap;
 }
-.file img {
-  max-width: 45%;
-  max-height: 160px;
-  border-radius: 8px;
-}
 .chat p {
   margin-bottom: 12px;
 }
@@ -459,6 +459,7 @@ mark {
   letter-spacing: -0.035em;
 }
 pre {
+  border: 1px solid var(--rule);
   background: var(--code-bg);
   color: var(--code-ink);
   border-radius: 12px;
@@ -599,7 +600,7 @@ label.preference {
 .versions strong {
   display: block;
   color: var(--ink);
-  font-size: 18px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 .versions div + div strong {
@@ -746,8 +747,10 @@ label.preference {
   gap: 8px;
   flex-wrap: wrap;
 }
-.choice .more {
-  flex: 0 0 auto;
+.prompt .more {
+  font-size: 14px;
+  color: var(--action);
+  margin: 4px auto -8px;
 }
 .approval .choice {
   --choice-width: auto;
@@ -1001,11 +1004,162 @@ input::placeholder {
     background: var(--panel);
   }
 }
-@media (width < 880px) {
+@media (width < 376px) {
   .mark-verb {
     display: none;
   }
   .finish span::first-letter {
     text-transform: uppercase;
   }
+}
+.attachment,
+.viewer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.attachment {
+  margin-bottom: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 4px;
+  font-size: 14px;
+  background: var(--paper);
+}
+.attachment > span,
+.viewer-tools span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thumbnail,
+.thumbnail img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  background: var(--panel);
+  border-radius: 8px;
+}
+.thumbnail,
+.picture {
+  cursor: zoom-in;
+}
+.picture,
+.picture img {
+  width: 100%;
+  display: block;
+  border-radius: 12px;
+}
+.picture {
+  margin-top: 8px;
+}
+.you:has(.picture) {
+  width: 100%;
+  max-width: none;
+  padding: 8px;
+}
+.picture + dialog + .file {
+  border: none;
+  margin-top: 0;
+  padding-bottom: 0;
+}
+.preview-error {
+  color: var(--failure);
+}
+.viewer {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--paper);
+  margin: 0;
+  overflow: hidden;
+}
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.viewer-tools {
+  padding: calc(8px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px
+    max(8px, env(safe-area-inset-left));
+  font: 600 14px / 1.5 var(--font);
+  white-space: normal;
+}
+.viewer-tools a {
+  display: grid;
+  place-items: center;
+  min-width: var(--control-size);
+  min-height: var(--control-size);
+  border-radius: 12px;
+}
+.canvas {
+  flex: 1;
+  display: flex;
+  overflow: auto;
+  background: var(--panel);
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.canvas img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  margin: auto;
+}
+.canvas.zoom img {
+  width: max-content;
+  min-width: 200%;
+  height: auto;
+  flex: none;
+}
+::selection {
+  background: var(--selection);
+  color: var(--ink);
+}
+.you ::selection,
+.you::selection {
+  background: var(--highlight);
+}
+.code-block {
+  position: relative;
+}
+.code-block pre {
+  padding-right: 56px;
+}
+.code-block button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--code-ink);
+}
+.code-block button:where(:focus-visible) {
+  outline-color: var(--code-ink);
+}
+.code-block span:not(:empty) {
+  position: absolute;
+  right: 4px;
+  top: -20px;
+  padding: 0 8px;
+  font-size: var(--metadata-size);
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+}
+dialog > header.flex > button {
+  margin-right: -12px;
+}
+@media (hover: hover) {
+  .heading .finish:hover,
+  .latest:hover {
+    background: color-mix(in srgb, var(--selection), var(--action) 10%);
+  }
+}
+.heading .finish:active,
+.latest:active {
+  background: color-mix(in srgb, var(--selection), var(--action) 16%);
 }

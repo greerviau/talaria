@@ -23,3 +23,20 @@ Rename, delete and revoke use native HTML dialogs styled like Settings. Opus sug
 The composers now have different prompts. The sidebar recedes while reading. A save indicator tracks draft writes, and the attachment test waits for the write before reloading. Desktop tab changes preserve the open thread. Other changes include a Latest button, reply announcements, cleaner previews, a quieter welcome action and consistent dividers and counts.
 
 We kept Reopen in Done instead of adding a timed Undo, so recovery stays available. More keeps its short visible label to fit the 320px approval row and has the accessible name More options. The wordmark retains the supplied artwork and accessible name. Only the working indicator rotates, with reduced motion respected. The streaming caret stays still to avoid a second motion cue.
+
+Opus scored 521f3cd **7/10** and Fable scored it **8/10**. All 25 browser tests and 20 web unit tests passed. Eleven captures passed the axe and overflow checks.
+
+## Phone testing backlog
+
+- Sent photos were limited to 45% width and 160px height. Tapping one downloaded the attachment. Show the full image at the message width and open an in-app viewer on tap. Keep download separate.
+- The composer only showed filenames. Preview image attachments before sending, including restored drafts, and separate preview from removal.
+
+## Round 3
+
+Opus reproduced two round 2 bugs. Desktop search replaced the open chat, and closing the revoke dialog also closed Settings. Both have browser regression tests. Rename, delete and revoke now await success and keep errors in the dialog. Both reviewers flagged ambiguous times and repeated avatar controls. Times now follow the device locale. Change photo moved to the actions menu.
+
+Both phone reports are fixed in the local build. A touch-emulated Chromium test attaches a screenshot, checks the restored thumbnail, opens and removes it, sends it again, zooms the sent image and verifies that only the download link starts a download. The first thumbnail crop hid the contents of a tall screenshot. Thumbnails now fit the whole image. Sent images use the message width. The dialog fits the entire image to the screen and supports zoom and scrolling.
+
+Both reviewers also suggested code copying and clearer approvals. The command now names the requesting agent. More approval options sits below the two answers. Other changes include higher count contrast, a two-line title, Home and End in the menu, and distinct reply and reopen cues.
+
+We kept the new conversation field available while reading so a second draft and its attachments stay visible. Pending approvals still require a supported response. Sending a note with a denial would change the protocol. We kept the native checkbox and existing shortcuts to avoid changing device settings behavior or intercepting typing.

@@ -1,8 +1,22 @@
-import { ArrowUp, MessageCircleQuestionMark, ShieldAlert } from 'lucide-react'
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  MessageCircleQuestionMark,
+  ShieldAlert,
+} from 'lucide-react'
 import { useId, useState } from 'react'
 import { chatPath, errorText, type Pending, post, RequestError, refresh } from './api.ts'
 
-export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) {
+export function Prompt({
+  chatId,
+  prompt,
+  agent,
+}: {
+  chatId: string
+  prompt: Pending
+  agent?: string
+}) {
   const moreId = useId()
   const [more, setMore] = useState(false)
   const [selected, select] = useState<string[]>([])
@@ -55,25 +69,26 @@ export function Prompt({ chatId, prompt }: { chatId: string; prompt: Pending }) 
         <>
           <div className="reason">
             <ShieldAlert size={20} />
-            Approval needed
+            {agent ? `${agent} requests approval` : 'Approval needed'}
           </div>
           <pre>{prompt.text}</pre>
           <div className="choice">
             {choice('once', 'Approve')}
             {choice('deny', 'Deny')}
-            {(options.includes('session') || options.includes('always')) && (
-              <button
-                type="button"
-                className="outline more"
-                aria-label="More options"
-                aria-controls={more ? moreId : undefined}
-                aria-expanded={more}
-                onClick={() => setMore(!more)}
-              >
-                More
-              </button>
-            )}
           </div>
+          {(options.includes('session') || options.includes('always')) && (
+            <button
+              type="button"
+              className="more"
+              aria-label="More approval options"
+              aria-controls={more ? moreId : undefined}
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+            >
+              More approval options
+              {more ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+          )}
           {more && (
             <div id={moreId} className="choice">
               {choice('session', 'Approve for session')}

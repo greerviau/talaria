@@ -1,6 +1,7 @@
 import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { encodeFile, errorText } from './api.ts'
+import { DraftImage, isImage } from './ImagePreview.tsx'
 import { wake } from './Outbox.tsx'
 import { cached, draftKey, enqueue, remember, takeDraft } from './storage.ts'
 
@@ -134,17 +135,19 @@ export function Composer({
         {error && <p role="alert">{error}</p>}
         <div className="attachments">
           {files.map(({ file, key }) => (
-            <button
-              className="remove"
-              type="button"
-              disabled={busy}
-              key={key}
-              aria-label={`Remove ${file.name}`}
-              onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
-            >
-              {file.name}
-              <X size={16} />
-            </button>
+            <div className="attachment" key={key}>
+              {isImage(file.type) && <DraftImage file={file} />}
+              <span title={file.name}>{file.name}</span>
+              <button
+                className="remove"
+                type="button"
+                disabled={busy}
+                aria-label={`Remove ${file.name}`}
+                onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
+              >
+                <X size={18} />
+              </button>
+            </div>
           ))}
         </div>
         <div className="bar">
