@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 |
-| --------- | ------- | ------- | -------- | -------- | -------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        |
-| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 |
+| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        |
+| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        |
 
 ### Round 8
 
@@ -156,6 +156,14 @@ Opus scored 83a8626 9/10. Fable scored it 8/10. Both found the thumbnail handoff
 Settings, Rename, Delete, Revoke and Discard now share dismissal behavior. The modal stays mounted through the fade and closes immediately under reduced motion. The [failed-send confirmation](ui-review/after/discard.png) shows the message excerpt and focuses Cancel. Browser tests check intermediate opacity, keyboard dismissal, restored focus, queue preservation on cancel and removal after confirmation and reload. The inbox test now waits for Settings to close and selects the exact textbox instead of matching a similarly named checkbox.
 
 Both reviewers wanted a short skeleton entrance after the 160 ms delay. Only the skeleton fades in. The transcript stays opaque to prevent the blank frame seen in round 11. Stop and Send stay separate so a message can be queued during a run. The composition and reduced-motion decisions from round 13 stand.
+
+Opus scored 2995c17 9/10 and Fable scored it 8/10. Both requested a clearer discard warning. Opus wanted failures visually distinct from normal delivery. Fable saw Saving flash during a fast reduced-motion save, a toolbar overlap and an empty interval before conversation loading. Opus found the header and composer stable. All 35 browser tests, 20 web tests, 36 server tests and 18 screenshot audits passed.
+
+### Round 15
+
+Both modes now wait 300 ms before showing Saving. The test observes the DOM for brief flashes. The image backdrop finishes before the toolbar appears. The conversation skeleton starts immediately and follows the layout of a question and reply. It keeps header actions visible but disabled. List and search skeletons keep the delay to avoid flashing on fast requests. The transcript starts at 80% opacity, preserving visible content during the transition. A failed send gets an alert icon and error color. Discard quotes the message and explains what will be removed.
+
+The existing geometry test measures the input before and after Stop appears. It found no change in position. Kept the current composer height, the static reduced-motion cues and the existing title breakpoints rather than revisiting the competing suggestions from earlier rounds.
 
 ## Evidence
 

@@ -6,11 +6,12 @@ export function Loading({
   label: string
   conversation?: boolean
 }) {
-  const [ready, setReady] = useState(false)
+  const [ready, setReady] = useState(conversation)
   useEffect(() => {
+    if (conversation) return
     const timer = window.setTimeout(() => setReady(true), 160)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [conversation])
   if (!ready) return null
   return (
     <div className={conversation ? 'loading chat' : 'loading'} aria-live="polite">
@@ -25,8 +26,8 @@ export function Loading({
         aria-hidden="true"
       >
         <div />
-        <div />
-        <div />
+        <div>{conversation && <span />}</div>
+        {!conversation && <div />}
       </div>
     </div>
   )

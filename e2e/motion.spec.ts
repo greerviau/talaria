@@ -60,15 +60,17 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       if (reducedMotion === 'no-preference') await expect.poll(motions).toContain('loading-pulse')
       const input = page.getByLabel('Reply to Hermes')
       await expect(input).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Mark done' })).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Conversation actions' })).toBeDisabled()
       const loadingBounds = await input.boundingBox()
       await expect(page.locator('.detail .bar button:disabled')).toHaveCount(2)
       await pause(950)
       release()
       await expect(page.locator('.agent')).toBeVisible()
       await expect(page.locator('.arrival')).toHaveCount(0)
-      expect(await page.locator('.history').evaluate((el) => getComputedStyle(el).opacity)).toBe(
-        '1',
-      )
+      expect(
+        await page.locator('.history').evaluate((el) => Number(getComputedStyle(el).opacity)),
+      ).toBeGreaterThanOrEqual(0.8)
       await expect(input).toBeEditable()
       expect(await input.boundingBox()).toEqual(loadingBounds)
       await pause(650)
@@ -146,10 +148,17 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await pause(850)
       core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
       await expect(page.locator('.streaming, .chat .working')).toHaveCount(0)
+      await page.evaluate(() => {
+        new MutationObserver(() => {
+          if (document.querySelector('.saving')) document.documentElement.dataset.saving = 'shown'
+        }).observe(document.body, { subtree: true, childList: true })
+      })
       await page
         .locator('.detail .foot input[type=file]')
         .setInputFiles({ name: 'inbox.png', mimeType: 'image/png', buffer: screenshot })
       await pause(550)
+      await expect(page.locator('.detail .foot')).toHaveAttribute('aria-busy', 'false')
+      expect(await page.locator('html').getAttribute('data-saving')).toBeNull()
       await page.evaluate(() => {
         const animate = Element.prototype.animate
         Element.prototype.animate = function (...args) {

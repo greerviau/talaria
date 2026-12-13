@@ -256,7 +256,7 @@ function Transcript({
             )
           })}
           {pending.map(({ entry: { message, error } }) => (
-            <div className="owner pending" key={message.id}>
+            <div className={error ? 'owner pending failed' : 'owner pending'} key={message.id}>
               <div className="you">
                 <span className="sr-only">You</span>
                 {message.text && <span>{message.text}</span>}
@@ -404,9 +404,10 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
   }
   const waiting = !!chat?.prompts.length
   const working = waiting || chat?.active || chat?.state === 'working'
-  const done = chat?.state === 'done'
+  const loading = !chat && error === undefined
+  const done = (chat ?? summary)?.state === 'done'
   return (
-    <section className="detail" aria-label="Conversation">
+    <section className="detail" aria-label="Conversation" aria-busy={loading}>
       <input
         ref={photo}
         type="file"
@@ -435,11 +436,11 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
               ? (summary?.title ?? 'Loading conversation...')
               : 'Conversation unavailable')}
         </h1>
-        {!chat && error === undefined && <div className="action-space" aria-hidden="true" />}
-        {chat && !working && (
+        {(chat || loading) && !working && (
           <button
             type="button"
             className="finish"
+            disabled={loading}
             title={done ? 'Reopen' : 'Mark done'}
             aria-label={done ? 'Reopen' : 'Mark done'}
             onClick={() => act(done ? 'reopen' : 'done')}
@@ -458,8 +459,9 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
             )}
           </button>
         )}
-        {chat && (
+        {(chat || loading) && (
           <fieldset
+            disabled={loading}
             className="actions"
             aria-label="Conversation controls"
             onBlur={(event) => {
@@ -495,7 +497,7 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
             >
               <Ellipsis />
             </button>
-            {menu && (
+            {menu && chat && (
               <div className="menu" role="menu" aria-label="Conversation actions">
                 <button
                   ref={firstAction}

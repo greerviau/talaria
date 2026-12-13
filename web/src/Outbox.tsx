@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ActionDialog } from './ActionDialog.tsx'
 import { errorText, refresh } from './api.ts'
@@ -76,9 +77,14 @@ export function Outbox({ queue, chatId }: { queue: Queue; chatId: string | null 
     return null
   return (
     <>
-      <div className={offline || failed ? 'notice' : 'notice sending'} role="status" title={error}>
+      <div
+        className={failed ? 'notice failed' : offline ? 'notice' : 'notice sending'}
+        role="status"
+        title={error}
+      >
         {failed ? (
           <>
+            <CircleAlert size={18} aria-hidden="true" />
             <span>
               {failed.entry.error} -{' '}
               {failed.entry.message.text.slice(0, 60) || failed.entry.message.files[0]?.name}
@@ -114,9 +120,7 @@ export function Outbox({ queue, chatId }: { queue: Queue; chatId: string | null 
         <ActionDialog
           title="Discard unsent message?"
           action="Discard"
-          description={
-            failed.entry.message.text.slice(0, 160) || failed.entry.message.files[0]?.name
-          }
+          description={`"${failed.entry.message.text.slice(0, 160) || failed.entry.message.files[0]?.name}" was not sent. Discarding it removes it from this device and cannot be undone.`}
           cancel={() => setDiscard(undefined)}
           submit={() => remove(device, failed.key)}
           completed={wake}

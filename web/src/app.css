@@ -1006,15 +1006,7 @@ input::placeholder {
 .saving {
   font-size: var(--metadata-size);
 }
-@keyframes show-saving {
-  from {
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .saving {
-    animation: show-saving 0s 300ms backwards;
-  }
   .row.working .reason svg {
     animation: spin 1.6s linear infinite;
   }
@@ -1413,6 +1405,7 @@ dialog > header.flex > button {
   }
   @keyframes settle {
     from {
+      opacity: 0.8;
       transform: translateY(3px);
     }
   }
@@ -1437,9 +1430,11 @@ dialog > header.flex > button {
   dialog:not([open])::backdrop {
     opacity: 0;
   }
-  .viewer,
-  .viewer::backdrop {
+  .viewer {
     transition-duration: 180ms;
+  }
+  .viewer::backdrop {
+    transition-duration: 150ms;
   }
   @supports (transition-behavior: allow-discrete) {
     :is(.picture, .thumbnail):has(+ .viewer:not([open])) {
@@ -1455,7 +1450,7 @@ dialog > header.flex > button {
     transition: opacity 60ms ease-out;
   }
   .viewer[open] .viewer-tools {
-    animation: appear 100ms 80ms backwards;
+    animation: appear 60ms 160ms backwards;
   }
   @starting-style {
     dialog:not(.viewer)[open],
@@ -1528,9 +1523,38 @@ dialog > header.flex > button {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
-.action-space {
-  width: 120px;
-  height: var(--control-size);
+.heading button:disabled {
+  opacity: 0.5;
+}
+.notice.failed {
+  color: var(--failure);
+  background: var(--panel);
+}
+.failed .delivery {
+  color: var(--failure);
+}
+.skeleton.conversation {
+  gap: 24px;
+}
+.skeleton.conversation > div:nth-child(2) {
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+}
+.skeleton.conversation > div:nth-child(2)::before {
+  grid-column: 2;
+  grid-row: 1;
+  width: 112px;
+}
+.skeleton.conversation > div:nth-child(2)::after {
+  grid-column: 1 / -1;
+}
+.skeleton.conversation span {
+  grid-column: 1;
+  grid-row: 1;
+  background: var(--rule);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
 }
 .loading .day {
   margin: 0 auto 20px;

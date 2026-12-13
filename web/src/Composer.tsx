@@ -11,6 +11,15 @@ function attachment(file: File) {
   return { key: crypto.randomUUID(), file }
 }
 
+function Saving() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return visible ? <small className="saving">Saving...</small> : null
+}
+
 type ComposerProps = {
   newMessage?: React.RefObject<HTMLTextAreaElement | null>
   device: string
@@ -128,7 +137,7 @@ export function Composer({
             {agent ? `Reply to ${agent}` : chatId ? 'Reply' : 'New conversation'}
           </label>
         )}
-        {saving && !waiting && <small className="saving">Saving...</small>}
+        {saving && !waiting && <Saving />}
         {onStop && (
           <button type="button" className="outline" onClick={onStop}>
             <Square size={15} fill="currentColor" />
