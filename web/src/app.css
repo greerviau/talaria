@@ -382,6 +382,10 @@ mark {
   color: var(--ink);
   margin: 24px 0 12px;
 }
+.by.working {
+  font-size: var(--list-size);
+  color: var(--action);
+}
 .agent:first-of-type .by {
   margin-top: 0;
 }
@@ -543,6 +547,18 @@ dialog .flex {
 .device small {
   display: block;
   color: var(--metadata);
+}
+label.preference {
+  display: flex;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.preference input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--action);
 }
 .device button {
   color: var(--failure);

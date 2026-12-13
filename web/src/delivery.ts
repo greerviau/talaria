@@ -3,7 +3,13 @@ import { type Entry, pending, remove, replace, savedSession } from './storage.ts
 
 export async function deliver(entry: Entry) {
   try {
-    await post('/send', entry.message)
+    const { chatId } = await post<{ chatId: string }>('/send', entry.message)
+    if (!entry.message.chatId) {
+      // Another tab or the service worker may have drained the sender's queue.
+      const channel = new BroadcastChannel('talaria-created')
+      channel.postMessage({ messageId: entry.message.id, chatId })
+      channel.close()
+    }
   } catch (error) {
     if (!(error instanceof RequestError) || error.status === 401 || error.transient) throw error
     return error.message

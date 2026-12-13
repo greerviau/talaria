@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Ellipsis, FileText, Reply } from 'lucide-react'
+import { ArrowLeft, Check, Ellipsis, FileText, Loader, Reply } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -160,6 +160,12 @@ function Transcript({
             </div>
           )
         })}
+        {chat.state === 'working' && chat.messages.at(-1)?.author === 'owner' && (
+          <p className="by working" aria-live="polite">
+            <Loader size={18} aria-hidden="true" />
+            {chat.agentName} is working
+          </p>
+        )}
         {chat.prompts.map((prompt) => (
           <Prompt key={prompt.requestId} chatId={chat.id} prompt={prompt} />
         ))}

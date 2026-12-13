@@ -59,6 +59,12 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   )
 }
 
+const openNewKey = 'talaria.openNewConversations'
+
+export function opensNewConversations() {
+  return localStorage.getItem(openNewKey) !== 'false'
+}
+
 export function Settings({
   session,
   close,
@@ -97,6 +103,18 @@ export function Settings({
       </header>
       {children}
       <Updates />
+      <h3>Conversations</h3>
+      <label className="device flex preference">
+        <span>
+          Open new conversations after sending
+          <small>Turn off to stay in the inbox on this device.</small>
+        </span>
+        <input
+          type="checkbox"
+          defaultChecked={opensNewConversations()}
+          onChange={(event) => localStorage.setItem(openNewKey, String(event.target.checked))}
+        />
+      </label>
       <Notifications />
       <h3>Devices</h3>
       {devices.value?.map((device) => (

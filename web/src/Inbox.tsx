@@ -12,7 +12,7 @@ import {
   ShieldAlert,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Wordmark } from './Account.tsx'
+import { opensNewConversations, Wordmark } from './Account.tsx'
 import { type Conversation, errorText, type Hit } from './api.ts'
 import { Composer } from './Composer.tsx'
 import { useResource } from './live.ts'
@@ -139,6 +139,7 @@ export function Row({
 type InboxProps = Selection & {
   device: string
   settings: () => void
+  openAfterSend: (messageId: string) => void
   closeChat: () => void
   searching: boolean
   search: (value: boolean) => void
@@ -146,6 +147,7 @@ type InboxProps = Selection & {
 export function Inbox({
   device,
   settings,
+  openAfterSend,
   closeChat,
   searching,
   search,
@@ -255,9 +257,13 @@ export function Inbox({
       <div hidden={searching}>
         <Composer
           device={device}
+          onSending={(messageId) => {
+            if (navigator.onLine && !document.hidden && opensNewConversations())
+              openAfterSend(messageId)
+          }}
           onSent={() => {
             setView('inbox')
-            closeChat()
+            if (!navigator.onLine || !opensNewConversations()) closeChat()
           }}
         />
       </div>

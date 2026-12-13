@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect } from '@playwright/test'
+import { expect, type Route } from '@playwright/test'
 import { capture, signIn, test } from './fixture.ts'
 
 test('capture, read a streamed edit, reply, finish and find a message on a phone', async ({
@@ -14,9 +14,11 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   const [chat] = core.list()
   if (!chat) throw new Error('Missing capture')
   const chatId = chat.id
-  await page.getByRole('button', { name: /Working.*1/ }).click()
-  await page.locator('.row').click()
+  await expect(page).toHaveURL(new URL(`/chat/${chatId}`, page.url()).href)
+  await expect(page.locator('.you')).toContainText('When does the backup run?')
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  const working = page.getByText('Hermes is working')
+  await expect(working).toBeVisible()
   const messageId = randomUUID()
   core.receive('hermes', {
     id: randomUUID(),
@@ -26,6 +28,7 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
     text: 'Checking the timer',
   })
   await expect(page.locator('.agent')).toContainText('Checking the timer')
+  await expect(working).toHaveCount(0)
   core.receive('hermes', {
     id: randomUUID(),
     type: 'edit',
@@ -53,4 +56,56 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   await expect(page.locator('.match')).toContainText('OnCalendar')
   await page.getByRole('button', { name: 'Reopen' }).click()
   await expect.poll(() => core.detail(chatId)?.state).toBe('inbox')
+})
+
+test('staying in the inbox is a persistent, reversible device preference', async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, server)
+  const settings = page.getByRole('button', { name: 'Settings' })
+  const toggle = page.getByRole('checkbox', { name: /Open new conversations/ })
+  const close = page.getByRole('button', { name: 'Close', exact: true })
+  await settings.click()
+  await expect(toggle).toBeChecked()
+  await toggle.uncheck()
+  await page.reload()
+  await settings.click()
+  await expect(toggle).not.toBeChecked()
+  await close.click()
+  await capture(page, 'First job')
+  await expect(page.getByRole('button', { name: /Working.*1/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Inbox/ })).toHaveAttribute('aria-pressed', 'true')
+  await settings.click()
+  await toggle.check()
+  await close.click()
+  await capture(page, 'Second job')
+  await expect(page.locator('.you')).toContainText('Second job')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByLabel('New conversation')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Working.*2/ })).toBeVisible()
+})
+
+test('a delayed send cannot replace a conversation opened in the meantime', async ({
+  page,
+  server,
+}) => {
+  const { chatId } = server.core.send({ id: randomUUID(), text: 'Existing job' })
+  await signIn(page, server)
+  let intercept!: (route: Route) => void
+  const request = new Promise<Route>((resolve) => {
+    intercept = resolve
+  })
+  await page.route('**/api/send', (route) => intercept(route))
+  await capture(page, 'Delayed job')
+  const route = await request
+  await page.getByRole('button', { name: /Working.*1/ }).click()
+  await page.locator('.row').click()
+  await expect(page.locator('.you')).toContainText('Existing job')
+  await route.continue()
+  await expect(page.getByRole('button', { name: /Working.*2/ })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page).toHaveURL(new URL(`/chat/${chatId}`, page.url()).href)
+  await expect(page.locator('.you')).toContainText('Existing job')
 })
