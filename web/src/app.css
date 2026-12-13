@@ -558,6 +558,9 @@ dialog {
   border-radius: 16px;
   border: 1px solid var(--rule);
 }
+dialog[data-closing] {
+  pointer-events: none;
+}
 dialog::backdrop {
   background: light-dark(#08151466, #030a0ab3);
 }
@@ -797,6 +800,10 @@ label.preference {
   padding: 4px 12px;
   color: var(--action);
   overflow-wrap: anywhere;
+}
+.notice button {
+  flex: none;
+  white-space: nowrap;
 }
 .notice span {
   max-height: 15dvh;
@@ -1382,6 +1389,9 @@ dialog > header.flex > button {
   border-radius: 50%;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .loading {
+    animation: appear 120ms ease-out;
+  }
   .skeleton {
     animation: loading-pulse 1.3s ease-in-out infinite;
   }
@@ -1421,6 +1431,8 @@ dialog > header.flex > button {
       display 120ms allow-discrete,
       overlay 120ms allow-discrete;
   }
+  dialog[data-closing],
+  dialog[data-closing]::backdrop,
   dialog:not(.viewer):not([open]),
   dialog:not([open])::backdrop {
     opacity: 0;

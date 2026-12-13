@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { ActionDialog } from './ActionDialog.tsx'
+import { ActionDialog, dismiss } from './ActionDialog.tsx'
 import { api, type Device, errorText, post, refresh, type Session, signOut } from './api.ts'
 import { useResource } from './live.ts'
 import { Notifications } from './Notifications.tsx'
@@ -100,20 +100,18 @@ export function Settings({
     <dialog
       ref={dialog}
       aria-labelledby="settings"
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        void dismiss(event.currentTarget)
+      }}
       onClose={(event) => {
         if (event.target === event.currentTarget) close()
       }}
     >
       <header className="flex">
         <h2 id="settings">Settings</h2>
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={() => {
-            dialog.current?.close()
-            close()
-          }}
-        >
+        <button type="button" aria-label="Close" onClick={() => void dismiss(dialog.current)}>
           <X />
         </button>
       </header>

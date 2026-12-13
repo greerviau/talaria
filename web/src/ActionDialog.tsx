@@ -1,16 +1,33 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { errorText } from './api.ts'
 
+export async function dismiss(dialog: HTMLDialogElement | null) {
+  if (!dialog?.open || dialog.hasAttribute('data-closing')) return
+  dialog.setAttribute('data-closing', '')
+  const animations = dialog.getAnimations()
+  if (animations.length) await Promise.allSettled(animations.map((animation) => animation.finished))
+  dialog.close()
+}
+
 type Props = {
   title: string
   action: string
   description?: string
   initialTitle?: string
   cancel: () => void
+  completed?: () => void
   submit: (value: string) => Promise<void>
 }
 
-export function ActionDialog({ title, action, description, initialTitle, cancel, submit }: Props) {
+export function ActionDialog({
+  title,
+  action,
+  description,
+  initialTitle,
+  cancel,
+  completed,
+  submit,
+}: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -28,19 +45,23 @@ export function ActionDialog({ title, action, description, initialTitle, cancel,
       aria-labelledby={id}
       aria-describedby={description ? `${id}-detail` : undefined}
       onCancel={(e) => {
-        if (busy) e.preventDefault()
+        e.preventDefault()
+        if (!busy) void dismiss(e.currentTarget)
       }}
-      onClose={cancel}
+      onClose={() => {
+        cancel()
+        if (busy) completed?.()
+      }}
     >
       <form
         onSubmit={async (event) => {
           event.preventDefault()
-          if (busy) return
+          if (busy || dialog.current?.hasAttribute('data-closing')) return
           setBusy(true)
           setError('')
           try {
             await submit(value.trim())
-            dialog.current?.close()
+            void dismiss(dialog.current)
           } catch (error) {
             setError(errorText(error))
             setBusy(false)
@@ -67,7 +88,7 @@ export function ActionDialog({ title, action, description, initialTitle, cancel,
             type="button"
             disabled={busy}
             className="outline"
-            onClick={() => dialog.current?.close()}
+            onClick={() => void dismiss(dialog.current)}
           >
             Cancel
           </button>

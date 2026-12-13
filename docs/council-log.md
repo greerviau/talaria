@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 |
-| --------- | ------- | ------- | -------- | -------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        | 8        | 8        |
-| Fable 5.2 | 7       | 8       | 8        | 8        | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 |
+| --------- | ------- | ------- | -------- | -------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        |
+| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        |
 
 ### Round 8
 
@@ -148,6 +148,14 @@ Both reviewers scored cf5b3d6 8/10. Both found a frame at 10.06 seconds when the
 The source thumbnail now follows the native dialog state. It returns before the viewer finishes closing. The expanded image holds its final crop during the handoff, and a zoomed image fades out. The viewer uses the same colors in both motion modes. A browser test samples every animation frame from before Escape until the viewer disappears and checks that the source is fully visible whenever the viewer image is gone.
 
 The judges disagreed about pulsing the reduced-motion indicator. Static text and dots keep that mode free of repeated animation. Earlier rounds alternately asked to remove and add the skeleton fade, reserve and reclaim Stop space and shorten and expand Done. The current layout prioritizes immediate text visibility, stable input position and title space.
+
+Opus scored 83a8626 9/10. Fable scored it 8/10. Both found the thumbnail handoff intact. Both wanted an in-app confirmation for discarding failed sends. Fable also found that Settings and action dialogs unmounted before their exit transitions finished. The complete run passed 33 browser tests.
+
+### Round 14
+
+Settings, Rename, Delete, Revoke and Discard now share dismissal behavior. The modal stays mounted through the fade and closes immediately under reduced motion. The [failed-send confirmation](ui-review/after/discard.png) shows the message excerpt and focuses Cancel. Browser tests check intermediate opacity, keyboard dismissal, restored focus, queue preservation on cancel and removal after confirmation and reload. The inbox test now waits for Settings to close and selects the exact textbox instead of matching a similarly named checkbox.
+
+Both reviewers wanted a short skeleton entrance after the 160 ms delay. Only the skeleton fades in. The transcript stays opaque to prevent the blank frame seen in round 11. Stop and Send stay separate so a message can be queued during a run. The composition and reduced-motion decisions from round 13 stand.
 
 ## Evidence
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect } from '@playwright/test'
-import { signIn, test } from './fixture.ts'
+import { captureScreen, signIn, test } from './fixture.ts'
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`conversation activity with motion preference ${reducedMotion}`, async ({
@@ -248,3 +248,64 @@ test('a sent portrait keeps its size until the server copy decodes', async ({ pa
   await expect(image).toHaveJSProperty('naturalWidth', 390)
   expect(await bubble.evaluate((el) => el.clientHeight)).toBe(height)
 })
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`settings and failed send dismissal with motion preference ${reducedMotion}`, async ({
+    page,
+    server,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion })
+    await signIn(page, server)
+    async function escapeDialog(name: string) {
+      const dialog = page.getByRole('dialog', { name })
+      await expect(dialog).toBeVisible()
+      await dialog.evaluate(async (el) => {
+        await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+        document.documentElement.dataset.exit = 'instant'
+        el.addEventListener('transitionstart', (e) => {
+          if (
+            e instanceof TransitionEvent &&
+            e.target === el &&
+            e.propertyName === 'opacity' &&
+            !e.pseudoElement
+          ) {
+            const opacity = Number(getComputedStyle(el).opacity)
+            if (opacity > 0 && opacity < 1) document.documentElement.dataset.exit = 'fading'
+          }
+        })
+      })
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-exit',
+        reducedMotion === 'reduce' ? 'instant' : 'fading',
+      )
+    }
+    const settings = page.getByRole('button', { name: 'Settings' })
+    await settings.click()
+    await escapeDialog('Settings')
+    await expect(settings).toBeFocused()
+    await page.route('**/api/send', (route) =>
+      route.fulfill({ status: 400, json: { error: 'Attachment rejected' } }),
+    )
+    const input = page.getByRole('textbox', { name: 'New conversation' })
+    await input.fill('The unsent message')
+    await input.press('Enter')
+    const discard = page.getByRole('button', { name: 'Discard', exact: true })
+    await discard.click()
+    const confirmation = page.getByRole('dialog', { name: 'Discard unsent message?' })
+    await expect(confirmation).toContainText('The unsent message')
+    await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    if (reducedMotion === 'reduce') await captureScreen(page, 'discard')
+    await escapeDialog('Discard unsent message?')
+    await expect(discard).toBeFocused()
+    await discard.click()
+    await confirmation.getByRole('button', { name: 'Discard' }).click()
+    await expect(confirmation).toHaveCount(0)
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await page.reload()
+    await expect(input).toBeVisible()
+    await expect(discard).toHaveCount(0)
+  })
+}

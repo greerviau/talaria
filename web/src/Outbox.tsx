@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ActionDialog } from './ActionDialog.tsx'
 import { errorText, refresh } from './api.ts'
 import { flush } from './delivery.ts'
 import { pending, remove, replace } from './storage.ts'
@@ -69,50 +70,58 @@ export type Queue = ReturnType<typeof useOutbox>
 
 export function Outbox({ queue, chatId }: { queue: Queue; chatId: string | null }) {
   const { entries, offline, error, device } = queue
+  const [discard, setDiscard] = useState<IDBValidKey>()
   const failed = entries.find((item) => item.entry.error)
   if (!failed && !offline && entries.every(({ entry }) => entry.message.chatId === chatId))
     return null
   return (
-    <div className={offline || failed ? 'notice' : 'notice sending'} role="status" title={error}>
-      {failed ? (
-        <>
-          <span>
-            {failed.entry.error} -{' '}
-            {failed.entry.message.text.slice(0, 60) || failed.entry.message.files[0]?.name}
-          </span>
-          <button
-            type="button"
-            onClick={async () => {
-              await replace(device, failed.key, { message: failed.entry.message })
-              wake()
-            }}
-          >
-            Retry
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              if (!confirm('Discard this unsent message?')) return
-              await remove(device, failed.key)
-              wake()
-            }}
-          >
-            Discard
-          </button>
-        </>
-      ) : (
-        <>
-          {!offline && (
-            <span className="activity" aria-hidden="true">
-              <i />
-              <i />
-              <i />
+    <>
+      <div className={offline || failed ? 'notice' : 'notice sending'} role="status" title={error}>
+        {failed ? (
+          <>
+            <span>
+              {failed.entry.error} -{' '}
+              {failed.entry.message.text.slice(0, 60) || failed.entry.message.files[0]?.name}
             </span>
-          )}
-          {offline ? 'Offline' : 'Sending'}
-          {entries.length > 0 && ` - ${entries.length} queued`}
-        </>
+            <button
+              type="button"
+              onClick={async () => {
+                await replace(device, failed.key, { message: failed.entry.message })
+                wake()
+              }}
+            >
+              Retry
+            </button>
+            <button type="button" onClick={() => setDiscard(failed.key)}>
+              Discard
+            </button>
+          </>
+        ) : (
+          <>
+            {!offline && (
+              <span className="activity" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+            {offline ? 'Offline' : 'Sending'}
+            {entries.length > 0 && ` - ${entries.length} queued`}
+          </>
+        )}
+      </div>
+      {failed && discard === failed.key && (
+        <ActionDialog
+          title="Discard unsent message?"
+          action="Discard"
+          description={
+            failed.entry.message.text.slice(0, 160) || failed.entry.message.files[0]?.name
+          }
+          cancel={() => setDiscard(undefined)}
+          submit={() => remove(device, failed.key)}
+          completed={wake}
+        />
       )}
-    </div>
+    </>
   )
 }

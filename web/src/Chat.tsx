@@ -394,7 +394,7 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
     try {
       await post(`${path}/${action}`, { title })
       fail('')
-      if (action !== 'rename' && action !== 'stop') close()
+      if (action === 'done' || action === 'reopen') close()
     } catch (error) {
       if (action === 'rename' || action === 'delete') throw error
       fail(errorText(error))
@@ -553,11 +553,12 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
           submit={(title) => act('rename', title)}
         />
       )}
-      {chat && dialog === 'delete' && (
+      {dialog === 'delete' && (
         <ActionDialog
           title="Delete conversation?"
           action="Delete"
-          description={`This permanently deletes "${chat.title}" and its messages.`}
+          description={`This permanently deletes "${chat?.title ?? summary?.title ?? 'this conversation'}" and its messages.`}
+          completed={close}
           cancel={() => setDialog(undefined)}
           submit={() => act('delete')}
         />
