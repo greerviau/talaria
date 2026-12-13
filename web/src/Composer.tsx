@@ -133,81 +133,86 @@ export function Composer({
       </div>
       <div hidden={waiting}>
         {error && <p role="alert">{error}</p>}
-        <div className="attachments">
-          {files.map(({ file, key }) => (
-            <div className="attachment" key={key}>
-              {isImage(file.type) && <DraftImage file={file} />}
-              <span title={file.name}>{file.name}</span>
-              <button
-                className="remove"
-                type="button"
-                disabled={busy}
-                aria-label={`Remove ${file.name}`}
-                onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
-              >
-                <X size={18} />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="bar">
-          <button
-            type="button"
-            aria-label="Attach file"
-            title="Attach file"
-            disabled={busy}
-            onClick={() => picker.current?.click()}
-          >
-            <Paperclip size={22} />
-          </button>
-          <input
-            hidden
-            type="file"
-            multiple
-            ref={picker}
-            onChange={(event) => {
-              edit({ text, files: [...files, ...Array.from(event.target.files ?? [], attachment)] })
-              event.target.value = ''
-            }}
-          />
-          <textarea
-            ref={input}
-            id={id}
-            rows={1}
-            placeholder={chatId ? 'Write a reply' : 'Start a new topic'}
-            autoComplete="off"
-            readOnly={busy}
-            value={text}
-            onChange={(event) => edit({ text: event.target.value, files })}
-            onPaste={(event) => {
-              const images = Array.from(event.clipboardData.files).filter((file) =>
-                isImage(file.type),
-              )
-              if (busy || !images.length) return
-              event.preventDefault()
-              edit({ text, files: [...files, ...images.map(attachment)] })
-            }}
-            onKeyDown={(event) => {
-              if (
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing &&
-                !window.matchMedia('(pointer: coarse)').matches
-              ) {
+        <div className="compose-box">
+          <div className="attachments">
+            {files.map(({ file, key }) => (
+              <div className="attachment" key={key}>
+                {isImage(file.type) && <DraftImage file={file} />}
+                <span title={file.name}>{file.name}</span>
+                <button
+                  className="remove"
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => edit({ text, files: files.filter((item) => item.key !== key) })}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="bar">
+            <button
+              type="button"
+              aria-label="Attach file"
+              title="Attach file"
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+            >
+              <Paperclip size={22} />
+            </button>
+            <input
+              hidden
+              type="file"
+              multiple
+              ref={picker}
+              onChange={(event) => {
+                edit({
+                  text,
+                  files: [...files, ...Array.from(event.target.files ?? [], attachment)],
+                })
+                event.target.value = ''
+              }}
+            />
+            <textarea
+              ref={input}
+              id={id}
+              rows={1}
+              placeholder={chatId ? 'Write a reply' : 'Start a new topic'}
+              autoComplete="off"
+              readOnly={busy}
+              value={text}
+              onChange={(event) => edit({ text: event.target.value, files })}
+              onPaste={(event) => {
+                const images = Array.from(event.clipboardData.files).filter((file) =>
+                  isImage(file.type),
+                )
+                if (busy || !images.length) return
                 event.preventDefault()
-                void send()
-              }
-            }}
-          />
-          <button
-            className="primary"
-            type="submit"
-            aria-label="Send message"
-            title="Send message"
-            disabled={busy || (!text.trim() && !files.length)}
-          >
-            <ArrowUp size={22} />
-          </button>
+                edit({ text, files: [...files, ...images.map(attachment)] })
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing &&
+                  !window.matchMedia('(pointer: coarse)').matches
+                ) {
+                  event.preventDefault()
+                  void send()
+                }
+              }}
+            />
+            <button
+              className="primary"
+              type="submit"
+              aria-label="Send message"
+              title="Send message"
+              disabled={busy || (!text.trim() && !files.length)}
+            >
+              <ArrowUp size={22} />
+            </button>
+          </div>
         </div>
       </div>
     </form>

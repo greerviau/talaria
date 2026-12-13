@@ -366,6 +366,7 @@ mark {
   z-index: 2;
 }
 .menu .delete {
+  font-weight: 650;
   border-top: 1px solid var(--rule);
   border-radius: 0;
   color: var(--failure);
@@ -721,7 +722,7 @@ label.preference {
     padding: 0 4px;
   }
   .heading {
-    gap: 0;
+    gap: 8px;
     padding: 4px;
   }
   .heading h1 {
@@ -1006,11 +1007,11 @@ input::placeholder {
   }
 }
 @media (width >= 880px) {
-  .opened .side .bar:not(:focus-within) {
+  .opened .side .compose-box:not(:focus-within) {
     background: var(--panel);
   }
 }
-@media (width < 376px) {
+@media (width < 440px) {
   .finish span {
     display: none;
   }
@@ -1026,12 +1027,31 @@ input::placeholder {
 }
 .attachment {
   flex: 0 0 min(272px, 86%);
-  margin-bottom: 8px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  padding: 4px;
   font-size: 14px;
+  padding: 4px;
+}
+.compose-box {
   background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 4px;
+}
+.compose-box .bar {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.compose-box:focus-within {
+  outline: 2px solid var(--action);
+  outline-offset: -1px;
+}
+.compose-box .bar:focus-within {
+  outline: none;
+}
+.attachments:not(:empty) {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
 }
 .attachment:only-child {
   flex-basis: 100%;
@@ -1057,24 +1077,28 @@ input::placeholder {
 .picture {
   cursor: zoom-in;
 }
-.picture,
-.picture img {
-  width: 100%;
-  display: block;
+.picture {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
   border-radius: 12px;
 }
-.picture {
-  margin-top: 8px;
+.picture img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: clamp(144px, 100cqh - 192px, 720px);
+  border-radius: 12px;
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
 }
 .you:has(.picture) {
   max-width: 100%;
   padding: 8px;
 }
-:where(.you) .picture img {
-  width: auto;
-  max-width: 100%;
-  max-height: clamp(240px, 100cqh - 192px, 760px);
-  margin-inline: auto;
+.you .picture {
+  margin-left: auto;
 }
 .you .sr-only + .picture {
   margin-top: 0;
@@ -1153,8 +1177,6 @@ input::placeholder {
 .canvas.zoom .zoom-target {
   cursor: zoom-out;
   margin: auto;
-  width: max-content;
-  min-width: 200%;
   height: auto;
 }
 .canvas.zoom img {

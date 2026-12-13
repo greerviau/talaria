@@ -24,7 +24,7 @@ test('preview a screenshot before and after sending without downloading it', asy
   const file = { name: 'inbox.png', mimeType: 'image/png', buffer: screenshot }
   const attach = page.locator('.side input[type=file]')
   const preview = page.getByRole('button', { name: 'Preview inbox.png' })
-  const viewer = page.getByRole('dialog', { name: 'Image preview: inbox.png' })
+  const viewer = page.getByRole('dialog', { name: /Image preview: .*inbox.png/ })
   const downloads: string[] = []
   page.on('download', (item) => downloads.push(item.suggestedFilename()))
   await attach.setInputFiles(file)
@@ -105,4 +105,40 @@ test('landscape attachments fill the available width in both directions', async 
   await expect(page.getByRole('dialog', { name: 'Image preview: result.png' })).toBeVisible()
   await page.getByRole('button', { name: 'Close preview' }).tap()
   expect(downloads).toEqual([])
+})
+
+test('received portraits fit the transcript and small images retain their natural dimensions', async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server)
+  const portrait = await page.screenshot()
+  const icon = await page.locator('.wordmark').screenshot()
+  for (const [name, buffer] of [
+    ['portrait.png', portrait],
+    ['icon.png', icon],
+  ] as const) {
+    server.core.receive('hermes', {
+      type: 'message',
+      proactive: true,
+      id: crypto.randomUUID(),
+      messageId: crypto.randomUUID(),
+      text: name,
+      files: [{ name, mime: 'image/png', data: buffer.toString('base64') }],
+    })
+    await page.locator('.row').filter({ hasText: name }).tap()
+    const image = page.locator('.agent .picture img')
+    await expect(image).toBeInViewport({ ratio: 1 })
+    const size = await image.evaluate((img: HTMLImageElement) => ({
+      width: img.clientWidth,
+      height: img.clientHeight,
+      natural: img.naturalWidth,
+    }))
+    if (name === 'portrait.png') {
+      expect(size.height).toBeGreaterThan(420)
+      expect(size.width / size.height).toBeCloseTo(390 / 844, 2)
+      await captureScreen(page, 'received')
+    } else expect(size.width).toBe(size.natural)
+    await page.getByRole('button', { name: 'Back' }).tap()
+  }
 })

@@ -26,7 +26,24 @@ export function ImagePreview({
 }) {
   const viewer = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState<{ x: number; y: number }>()
+  const fullImage = useRef<HTMLImageElement>(null)
+  const [zoom, setZoom] = useState<{ x: number; y: number; width: number }>()
+  const [viewerError, setViewerError] = useState(false)
+  function toggleZoom(point?: { x: number; y: number }) {
+    if (zoom) return setZoom(undefined)
+    const box = canvas.current
+    const img = fullImage.current
+    if (!box || !img?.naturalWidth) return
+    const scale = Math.min(box.clientWidth / img.naturalWidth, box.clientHeight / img.naturalHeight)
+    const width = img.naturalWidth * scale
+    const height = img.naturalHeight * scale
+    const bounds = box.getBoundingClientRect()
+    setZoom({
+      x: point ? 0.5 + (point.x - bounds.left - box.clientWidth / 2) / width : 0.5,
+      y: point ? 0.5 + (point.y - bounds.top - box.clientHeight / 2) / height : 0.5,
+      width: width * 2,
+    })
+  }
   useLayoutEffect(() => {
     const box = canvas.current
     if (!box || !zoom) return
@@ -43,6 +60,7 @@ export function ImagePreview({
         className={draft ? 'thumbnail' : 'picture'}
         aria-label={`Preview ${name}`}
         onClick={() => {
+          setViewerError(false)
           setOpen(true)
           viewer.current?.showModal()
         }}
@@ -52,7 +70,7 @@ export function ImagePreview({
       <dialog
         className="viewer"
         ref={viewer}
-        aria-label={`Image preview: ${name}`}
+        aria-label={`Image preview: ${draft ? 'Draft - ' : ''}${name}`}
         onClose={() => {
           setOpen(false)
           setZoom(undefined)
@@ -69,7 +87,8 @@ export function ImagePreview({
           <button
             type="button"
             aria-label={zoom ? 'Zoom out' : 'Zoom in'}
-            onClick={() => setZoom(zoom ? undefined : { x: 0.5, y: 0.5 })}
+            disabled={viewerError}
+            onClick={() => toggleZoom()}
           >
             {zoom ? <ZoomOut /> : <ZoomIn />}
           </button>
@@ -81,30 +100,21 @@ export function ImagePreview({
         </div>
         {open && (
           <div ref={canvas} className={zoom ? 'canvas zoom' : 'canvas'}>
-            <button
-              type="button"
-              className="zoom-target"
-              aria-label={zoom ? 'Fit image to screen' : 'Enlarge image here'}
-              onClick={(event) => {
-                if (zoom) return setZoom(undefined)
-                const box = event.currentTarget.getBoundingClientRect()
-                const image = event.currentTarget.querySelector('img')
-                if (!event.detail || !image) return setZoom({ x: 0.5, y: 0.5 })
-                const scale = Math.min(
-                  box.width / image.naturalWidth,
-                  box.height / image.naturalHeight,
-                )
-                setZoom({
-                  x:
-                    0.5 + (event.clientX - box.left - box.width / 2) / (image.naturalWidth * scale),
-                  y:
-                    0.5 +
-                    (event.clientY - box.top - box.height / 2) / (image.naturalHeight * scale),
-                })
-              }}
-            >
-              <img src={url} alt={name} onError={() => setFailed(true)} />
-            </button>
+            {viewerError ? (
+              <p role="alert">Could not open this image. Close the preview and try again.</p>
+            ) : (
+              <button
+                type="button"
+                className="zoom-target"
+                style={{ width: zoom?.width }}
+                aria-label={zoom ? 'Fit image to screen' : 'Enlarge image here'}
+                onClick={(event) =>
+                  toggleZoom(event.detail ? { x: event.clientX, y: event.clientY } : undefined)
+                }
+              >
+                <img ref={fullImage} src={url} alt="" onError={() => setViewerError(true)} />
+              </button>
+            )}
           </div>
         )}
       </dialog>

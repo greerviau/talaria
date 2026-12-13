@@ -153,7 +153,7 @@ export function Row({
       <span className="meta">
         <span className="reason">
           <Icon size={17} />
-          {hit ? states[chat.state] : label}
+          {hit ? states[chat.state] : reason === 'reply' && !chat.unread ? 'Reply' : label}
         </span>
         <Time date={chat.lastActivity} relative />
         {chat.unread && <span className="dot" role="img" aria-label="Unread" />}

@@ -51,3 +51,11 @@ Outgoing previews now preserve the image ratio and use the available transcript 
 Draft attachments scroll horizontally. A top-aligned thumbnail shows more detail, and tapping it shows the uncropped image. We kept filenames and separate remove buttons so removing an attachment does not cover the thumbnail. The full-screen viewer labels drafts and zooms around the tap. Pasting an image also creates a preview.
 
 The inbox reserves space for unread dots, hides zero counts and omits duplicate snippets. Mark done becomes a labelled check button below 376px. Delete appears last and copy feedback stays inside the code block. The server owns the default chat title and does not provide image dimensions. We kept both API contracts unchanged.
+
+Opus and Fable each scored ddd782b **8/10**. All 28 browser tests and 15 screenshot audits passed. Opus flagged oversized incoming portraits and icons. Fable wanted visible edges on white images, a more compact phone header and a single composer border. Both found the zoom factor excessive for high-resolution images.
+
+## Round 5
+
+Both senders now use the same aspect-preserving image rules. The maximum size follows the transcript width and height, and small images retain their intrinsic size. A fine outline separates pale screenshots from the background. Browser tests now cover received portraits and small images. The viewer zooms to twice the fitted dimensions and keeps Close and Download available after a load failure. Draft previews share the message field border. Narrow headers show a labelled icon for Mark done. Read rows say Reply instead of New reply.
+
+The image-only title remains New chat until text arrives or the title changes. It comes from a database view shared by other clients. Changing it there would affect more than the web UI, and guessing in the browser would override an explicit user title with the same name.
