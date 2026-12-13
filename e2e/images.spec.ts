@@ -138,6 +138,10 @@ test('received portraits fit the transcript and small images retain their natura
       expect(size.height).toBeGreaterThan(420)
       expect(size.width / size.height).toBeCloseTo(390 / 844, 2)
       await captureScreen(page, 'received')
+      await page.getByRole('textbox', { name: 'Reply to Hermes' }).focus()
+      await page.setViewportSize({ width: 390, height: 480 })
+      await expect(image).toHaveJSProperty('clientHeight', size.height)
+      await page.setViewportSize({ width: 390, height: 844 })
     } else expect(size.width).toBe(size.natural)
     await page.getByRole('button', { name: 'Back' }).tap()
   }

@@ -75,24 +75,27 @@ const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
   )
 })
 
-export function Files({ files }: Pick<Message, 'files'>) {
+export function Files({ files, sentAt }: Pick<Message, 'files'> & { sentAt?: number }) {
   return files.map((file) => {
     const url = `/api/files/${encodeURIComponent(file.id)}`
     const image = isImage(file.mime)
     return (
       <Fragment key={file.id}>
         {image && <ImagePreview url={url} name={file.name} />}
-        <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
-          {image ? <Download size={18} /> : <FileText size={22} />}
-          {file.name}
-          <span>
-            {file.size < 1024
-              ? `${file.size} B`
-              : file.size < 1024 * 1024
-                ? `${Math.ceil(file.size / 1024)} KB`
-                : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
-          </span>
-        </a>
+        <div className={image ? 'image-info' : 'file-info'}>
+          <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
+            {image ? <Download size={18} /> : <FileText size={22} />}
+            <b title={file.name}>{file.name}</b>
+            <span>
+              {file.size < 1024
+                ? `${file.size} B`
+                : file.size < 1024 * 1024
+                  ? `${Math.ceil(file.size / 1024)} KB`
+                  : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
+            </span>
+          </a>
+          {sentAt !== undefined && file === files.at(-1) && <Time date={sentAt} />}
+        </div>
       </Fragment>
     )
   })
@@ -171,8 +174,8 @@ function Transcript({
                     <div className="you">
                       <span className="sr-only">You</span>
                       {message.text && <span>{message.text}</span>}
-                      <Files files={message.files} />
-                      <Time date={message.created} />
+                      <Files files={message.files} sentAt={message.created} />
+                      {!message.files.length && <Time date={message.created} />}
                     </div>
                   ) : (
                     <>
@@ -336,7 +339,8 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
             ) : (
               <>
                 <Check size={18} />
-                <span>Mark done</span>
+                <span className="long-action">Mark done</span>
+                <span className="short-action">Done</span>
               </>
             )}
           </button>
@@ -344,6 +348,7 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
         {chat && (
           <fieldset
             className="actions"
+            aria-label="Conversation controls"
             onBlur={(event) => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
                 setMenu(false)

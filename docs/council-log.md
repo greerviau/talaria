@@ -59,3 +59,24 @@ Opus and Fable each scored ddd782b **8/10**. All 28 browser tests and 15 screens
 Both senders now use the same aspect-preserving image rules. The maximum size follows the transcript width and height, and small images retain their intrinsic size. A fine outline separates pale screenshots from the background. Browser tests now cover received portraits and small images. The viewer zooms to twice the fitted dimensions and keeps Close and Download available after a load failure. Draft previews share the message field border. Narrow headers show a labelled icon for Mark done. Read rows say Reply instead of New reply.
 
 The image-only title remains New chat until text arrives or the title changes. It comes from a database view shared by other clients. Changing it there would affect more than the web UI, and guessing in the browser would override an explicit user title with the same name.
+
+Opus and Fable each scored 8daf39f **8/10**. All 29 browser tests, 20 web unit tests and 16 screenshot audits passed. The tests used Chromium with touch emulation for phone flows.
+
+Both judges wanted a shorter image footer and more control over zoom. Opus raised a keyboard resize risk. Fable wanted the Done label restored at phone widths where earlier reviews preferred only an icon.
+
+## Round 6
+
+Preview height now depends on viewport width. A regression test focuses Reply and shrinks the viewport from 844px to 480px without changing the portrait height. The sent image timestamp shares the download row. The viewer fits images without enlarging small originals and can zoom to device resolution for large screenshots. Done has a text label from 360px, and narrower phones keep the accessible check button.
+
+## Evidence
+
+| View           | Before                                          | After                                                                                                      |
+| -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Desktop        | [Conversation](ui-review/before/desktop.png)    | [Conversation](ui-review/after/desktop.png) and [dark mode](ui-review/after/dark.png)                      |
+| Home           | [Empty reading pane](ui-review/before/home.png) | [Start a conversation](ui-review/after/home.png)                                                           |
+| Approval       | [Prompt](ui-review/before/approval.png)         | [Prompt](ui-review/after/approval.png)                                                                     |
+| Draft          | [Filename](ui-review/before/draft.png)          | [Thumbnail](ui-review/after/draft.png)                                                                     |
+| Outgoing image | [Download link](ui-review/before/sent.png)      | [Portrait](ui-review/after/sent.png) and [viewer](ui-review/after/viewer.png)                              |
+| Incoming image |                                                 | [Portrait](ui-review/after/received.png) and [landscape in both directions](ui-review/after/landscape.png) |
+
+The baseline uses d0680cc. The captures use synthetic data and local time. To capture the current build, run `npm run build -w web` and `CAPTURE_DIR=/tmp/talaria-ui npm run browser -- screenshots images`. The tests use a temporary server and an in-memory database.

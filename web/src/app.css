@@ -938,7 +938,6 @@ dialog section:not(.updates) > p {
   --action: var(--failure);
 }
 .history {
-  container-type: size;
   position: relative;
   display: flex;
   min-height: 0;
@@ -1011,12 +1010,23 @@ input::placeholder {
     background: var(--panel);
   }
 }
+.short-action {
+  display: none;
+}
 @media (width < 440px) {
-  .finish span {
+  .finish .long-action {
     display: none;
+  }
+  .finish .short-action {
+    display: inline;
   }
   .heading {
     gap: 8px;
+  }
+}
+@media (width < 360px) {
+  .heading .finish span {
+    display: none;
   }
 }
 .attachment,
@@ -1088,7 +1098,7 @@ input::placeholder {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: clamp(144px, 100cqh - 192px, 720px);
+  max-height: clamp(320px, 115vw, 480px);
   border-radius: 12px;
   outline: 1px solid var(--rule);
   outline-offset: -1px;
@@ -1109,11 +1119,46 @@ input::placeholder {
 .chat .by.working {
   margin-block: 12px 0;
 }
-.picture + dialog + .file {
-  border: none;
-  margin-top: 0;
-  padding-bottom: 0;
+.image-info,
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
+.file {
+  flex: 1;
+  min-width: 0;
+}
+.file b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.image-info .file {
+  border: none;
+  margin: 0;
+  gap: 8px;
+  padding: 0;
+}
+.image-info time,
+.file-info time {
+  flex: none;
+  white-space: nowrap;
+  margin: 0;
+}
+.you:has(.image-info) {
+  padding-bottom: 0;
+  min-width: min(100%, 232px);
+}
+.you:where(:has(.picture)) > span:where(:not(.sr-only)) {
+  display: block;
+  padding: 4px 8px;
+}
+:where(.you .image-info) .file span {
+  display: none;
+}
+
 .preview-error {
   color: var(--failure);
 }
@@ -1171,7 +1216,7 @@ input::placeholder {
 .canvas img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: scale-down;
   margin: auto;
 }
 .canvas.zoom .zoom-target {
@@ -1180,6 +1225,7 @@ input::placeholder {
   height: auto;
 }
 .canvas.zoom img {
+  object-fit: contain;
   width: 100%;
   height: auto;
   flex: none;

@@ -34,14 +34,18 @@ export function ImagePreview({
     const box = canvas.current
     const img = fullImage.current
     if (!box || !img?.naturalWidth) return
-    const scale = Math.min(box.clientWidth / img.naturalWidth, box.clientHeight / img.naturalHeight)
+    const scale = Math.min(
+      1,
+      box.clientWidth / img.naturalWidth,
+      box.clientHeight / img.naturalHeight,
+    )
     const width = img.naturalWidth * scale
     const height = img.naturalHeight * scale
     const bounds = box.getBoundingClientRect()
     setZoom({
       x: point ? 0.5 + (point.x - bounds.left - box.clientWidth / 2) / width : 0.5,
       y: point ? 0.5 + (point.y - bounds.top - box.clientHeight / 2) / height : 0.5,
-      width: width * 2,
+      width: Math.max(width * 2, img.naturalWidth / window.devicePixelRatio),
     })
   }
   useLayoutEffect(() => {
@@ -77,7 +81,12 @@ export function ImagePreview({
         }}
       >
         <div className="viewer-tools">
-          <button type="button" aria-label="Close preview" onClick={() => viewer.current?.close()}>
+          <button
+            type="button"
+            title="Close preview"
+            aria-label="Close preview"
+            onClick={() => viewer.current?.close()}
+          >
             <X />
           </button>
           <span>
@@ -86,6 +95,7 @@ export function ImagePreview({
           </span>
           <button
             type="button"
+            title={zoom ? 'Zoom out' : 'Zoom in'}
             aria-label={zoom ? 'Zoom out' : 'Zoom in'}
             disabled={viewerError}
             onClick={() => toggleZoom()}
@@ -93,7 +103,7 @@ export function ImagePreview({
             {zoom ? <ZoomOut /> : <ZoomIn />}
           </button>
           {!draft && (
-            <a href={url} download={name} aria-label={`Download ${name}`}>
+            <a title="Download" href={url} download={name} aria-label={`Download ${name}`}>
               <Download />
             </a>
           )}
