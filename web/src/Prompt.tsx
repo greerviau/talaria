@@ -20,32 +20,39 @@ export function Prompt({
   const moreId = useId()
   const [more, setMore] = useState(false)
   const [selected, select] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
+  const [submission, setSubmission] = useState<{ answer: string | string[]; progress: string }>()
+  const busy = !!submission
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const { kind, options, requestId } = prompt
-  async function send(answer: string | string[]) {
+  async function send(answer: string | string[], progress = 'Sending answer...') {
     if (busy || !(typeof answer === 'string' ? answer.trim() : answer.length)) return
-    setBusy(true)
+    setSubmission({ answer, progress })
     setError('')
     try {
       await post(`${chatPath(chatId)}/answer`, { requestId, answer })
     } catch (error) {
       setError(errorText(error))
-      if (!(error instanceof RequestError && error.status === 409)) setBusy(false)
+      if (!(error instanceof RequestError && error.status === 409)) setSubmission(undefined)
     } finally {
       refresh()
     }
   }
-  function choice(value: string, label = value) {
+  function choice(value: string, label = value, progress = 'Sending answer...') {
     if (!options.includes(value)) return null
+    const submitting =
+      !error &&
+      (Array.isArray(submission?.answer)
+        ? submission.answer.includes(value)
+        : submission?.answer === value)
     return (
       <button
         type="button"
         key={value}
+        data-submitting={submitting || undefined}
         aria-pressed={prompt.multiSelect ? selected.includes(value) : undefined}
         onClick={() => {
-          if (!prompt.multiSelect) return void send(value)
+          if (!prompt.multiSelect) return void send(value, progress)
           select(
             selected.includes(value)
               ? selected.filter((item) => item !== value)
@@ -59,7 +66,7 @@ export function Prompt({
             : 'outline'
         }
       >
-        {label}
+        {submitting && kind === 'approval' ? progress : label}
       </button>
     )
   }
@@ -73,13 +80,14 @@ export function Prompt({
           </div>
           <pre>{prompt.text}</pre>
           <div className="choice">
-            {choice('once', 'Approve')}
-            {choice('deny', 'Deny')}
+            {choice('once', 'Approve', 'Approving...')}
+            {choice('deny', 'Deny', 'Denying...')}
           </div>
           {(options.includes('session') || options.includes('always')) && (
             <button
               type="button"
               className="more"
+              disabled={busy}
               aria-label="More approval options"
               aria-controls={more ? moreId : undefined}
               aria-expanded={more}
@@ -91,8 +99,8 @@ export function Prompt({
           )}
           {more && (
             <div id={moreId} className="choice">
-              {choice('session', 'Approve for session')}
-              {choice('always', 'Always approve')}
+              {choice('session', 'Approve for session', 'Approving for session...')}
+              {choice('always', 'Always approve', 'Saving approval...')}
             </div>
           )}
         </>
@@ -124,6 +132,7 @@ export function Prompt({
               type="submit"
               className="primary"
               aria-label="Send answer"
+              data-submitting={(busy && !error) || undefined}
               disabled={busy || (!text.trim() && !selected.length)}
             >
               <ArrowUp size={22} />
@@ -131,6 +140,9 @@ export function Prompt({
           </form>
         </>
       )}
+      <div className={kind === 'approval' ? 'sr-only' : 'answer-progress'} aria-live="polite">
+        {!error && submission?.progress}
+      </div>
       {error && <p role="alert">{error}</p>}
     </div>
   )

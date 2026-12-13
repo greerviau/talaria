@@ -1574,3 +1574,30 @@ dialog > header.flex > button {
 .pending .file-info .delivery {
   margin: 0;
 }
+
+.prompt button:disabled:not([data-submitting]) {
+  color: var(--metadata);
+  border-color: var(--rule);
+}
+.prompt button[data-submitting] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: transparent;
+}
+.answer-progress:not(:empty) {
+  margin-top: 8px;
+  color: var(--action);
+  font-size: var(--list-size);
+}
+.agent .image-info .file span {
+  margin-left: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heading .finish {
+    transition: opacity 120ms ease-out;
+  }
+  .tools button,
+  .agent.arrival > .by + div {
+    animation: appear 120ms ease-out;
+  }
+}

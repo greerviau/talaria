@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 |
-| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        |
-| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 | Round 15 |
+| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        | 8        |
+| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        | 8        |
 
 ### Round 8
 
@@ -164,6 +164,14 @@ Opus scored 2995c17 9/10 and Fable scored it 8/10. Both requested a clearer disc
 Both modes now wait 300 ms before showing Saving. The test observes the DOM for brief flashes. The image backdrop finishes before the toolbar appears. The conversation skeleton starts immediately and follows the layout of a question and reply. It keeps header actions visible but disabled. List and search skeletons keep the delay to avoid flashing on fast requests. The transcript starts at 80% opacity, preserving visible content during the transition. A failed send gets an alert icon and error color. Discard quotes the message and explains what will be removed.
 
 The existing geometry test measures the input before and after Stop appears. It found no change in position. Kept the current composer height, the static reduced-motion cues and the existing title breakpoints rather than revisiting the competing suggestions from earlier rounds.
+
+Opus and Fable each scored 763aa88 8/10. Opus found that Deny could make Approve look like the pending action. Fable reproduced the keyboard test failure five times. The test tried to focus Conversation actions while the header was disabled, so Enter activated Back. Opus wanted a longer skeleton delay and Fable wanted the first frame visible sooner. They also disagreed on whether the viewer overlapped the transcript as it closed.
+
+### Round 16
+
+The selected approval now shows and announces its pending action. Other choices stay disabled. Question prompts identify the submitted choice and announce progress. A test holds the response open to [check a pending denial](ui-review/after/denying.png). The keyboard test waits until the action is enabled before moving focus. It passed three isolated runs and the full 35-test suite before the denial test was added.
+
+Done, Stop and the first streamed block have short fades with normal motion. Reduced motion stays immediate. Incoming image sizes stay beside the filename. Kept the conversation loading timing and viewer close behavior after comparing the conflicting feedback.
 
 ## Evidence
 

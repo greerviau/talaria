@@ -55,6 +55,7 @@ test('keyboard navigation between mailbox, conversation and actions', async ({ p
   await row.focus()
   await page.keyboard.press('Enter')
   const actions = page.getByRole('button', { name: 'Conversation actions' })
+  await expect(actions).toBeEnabled()
   await actions.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
