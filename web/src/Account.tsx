@@ -78,22 +78,17 @@ export function Settings({
   const dialog = useRef<HTMLDialogElement>(null)
   const [revoking, setRevoking] = useState<Session>()
   const devices = useResource<Device[]>('/devices')
-  const [error, setError] = useState('')
+  const signingOut = revoking?.id === session.id
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
   async function revoke(device: Session) {
-    try {
-      if (device.id === session.id) {
-        await post('/logout')
-        await signOut()
-      } else {
-        await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
-        refresh()
-      }
-    } catch (error) {
-      if (device.id !== session.id) throw error
-      setError(errorText(error))
+    if (device.id === session.id) {
+      await post('/logout')
+      await signOut()
+    } else {
+      await api(`/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' })
+      refresh()
     }
   }
   return (
@@ -148,17 +143,19 @@ export function Settings({
           )}
         </div>
       ))}
-      {(error || devices.error !== undefined) && (
-        <p role="alert">{error || errorText(devices.error)}</p>
-      )}
-      <button type="button" className="outline" onClick={() => revoke(session)}>
+      {devices.error !== undefined && <p role="alert">{errorText(devices.error)}</p>}
+      <button type="button" className="outline" onClick={() => setRevoking(session)}>
         Sign out
       </button>
       {revoking && (
         <ActionDialog
-          title="Revoke access?"
-          description={`${revoking.name} will need to sign in again.`}
-          action="Revoke"
+          title={signingOut ? 'Sign out?' : 'Revoke access?'}
+          description={
+            signingOut
+              ? 'Signing out deletes all drafts and queued messages on this device.'
+              : `${revoking.name} will need to sign in again.`
+          }
+          action={signingOut ? 'Sign out' : 'Revoke'}
           cancel={() => setRevoking(undefined)}
           submit={() => revoke(revoking)}
         />

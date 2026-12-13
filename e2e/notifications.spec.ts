@@ -30,6 +30,8 @@ test('an existing opt-in follows the browser after cookie loss and ends on logou
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
   await page.getByRole('button', { name: 'Sign out' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Sign out?' })
+  await confirmation.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByLabel('Password')).toBeVisible()
   expect(server.core.db.prepare('SELECT * FROM subscriptions').all()).toHaveLength(0)
   await login(page)

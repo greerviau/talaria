@@ -62,6 +62,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect(input).toBeDisabled()
       await expect(page.getByRole('button', { name: 'Mark done' })).toBeDisabled()
       await expect(page.getByRole('button', { name: 'Conversation actions' })).toBeDisabled()
+      const avatarY = await page
+        .locator('.skeleton.conversation span')
+        .evaluate((el) => el.getBoundingClientRect().y)
       const loadingBounds = await input.boundingBox()
       await expect(page.locator('.detail .bar button:disabled')).toHaveCount(2)
       await pause(950)
@@ -73,6 +76,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       ).toBeGreaterThanOrEqual(0.8)
       await expect(input).toBeEditable()
       expect(await input.boundingBox()).toEqual(loadingBounds)
+      const byY = await page
+        .locator('.agent .by')
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().y)
+      expect(Math.abs(avatarY - byY)).toBeLessThanOrEqual(4)
       await pause(650)
       await input.fill('And the last one?')
       await pause(480)
@@ -126,6 +134,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect(page.locator('.pending')).toHaveCount(0)
       expect((await input.boundingBox())?.y).toBe(composer?.y)
       await expect(page.locator('.chat .working')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Mark done' })).toBeDisabled()
       await pause(1650)
       const messageId = randomUUID()
       core.receive('hermes', {

@@ -436,11 +436,11 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
               ? (summary?.title ?? 'Loading conversation...')
               : 'Conversation unavailable')}
         </h1>
-        {(chat || loading) && !working && (
+        {(chat || loading) && !waiting && (
           <button
             type="button"
             className="finish"
-            disabled={loading}
+            disabled={loading || working}
             title={done ? 'Reopen' : 'Mark done'}
             aria-label={done ? 'Reopen' : 'Mark done'}
             onClick={() => act(done ? 'reopen' : 'done')}

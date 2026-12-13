@@ -1360,7 +1360,7 @@ dialog > header.flex > button {
   justify-items: end;
 }
 .skeleton.conversation > div:first-child::before {
-  height: 52px;
+  height: 72px;
   width: 64%;
   border-radius: 16px 16px 4px 16px;
   background: var(--rule);
@@ -1561,7 +1561,7 @@ dialog > header.flex > button {
 }
 .day-placeholder {
   width: 48px;
-  height: 12px;
+  height: 17px;
   border-radius: 6px;
   background: var(--rule);
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
-import { login, signIn, test } from './fixture.ts'
+import { captureScreen, login, signIn, test } from './fixture.ts'
 
 const latest = {
   review: 'a'.repeat(64),
@@ -208,7 +208,7 @@ test('keep reply and new conversation drafts separate and clear both on sign out
     text: 'Report',
   })
   await signIn(page, server)
-  const input = page.getByLabel('New conversation')
+  const input = page.getByLabel('New conversation', { exact: true })
   await input.fill('A new thought')
   await page.locator('.row').click()
   const reply = page.getByLabel('Reply to Hermes')
@@ -223,6 +223,15 @@ test('keep reply and new conversation drafts separate and clear both on sign out
   await expect(button(page, 'Remove report.txt')).toBeVisible()
   await button(page, 'Settings').click()
   await button(page, 'Sign out').click()
+  const confirmation = page.getByRole('dialog', { name: 'Sign out?' })
+  await expect(confirmation).toContainText('deletes all drafts and queued messages')
+  await captureScreen(page, 'signout')
+  await confirmation.getByRole('button', { name: 'Cancel' }).click()
+  await expect(confirmation).toHaveCount(0)
+  await expect(input).toHaveValue('A new thought')
+  await expect(reply).toHaveValue('Read this')
+  await button(page, 'Sign out').click()
+  await confirmation.getByRole('button', { name: 'Sign out' }).click()
   await login(page)
   await expect(input).toBeEditable()
   await expect(reply).toBeEditable()

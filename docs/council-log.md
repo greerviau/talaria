@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 | Round 15 |
-| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        | 8        |
-| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 | Round 15 | Round 16 |
+| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        | 8        | 9        |
+| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        | 8        | 8        |
 
 ### Round 8
 
@@ -172,6 +172,14 @@ Opus and Fable each scored 763aa88 8/10. Opus found that Deny could make Approve
 The selected approval now shows and announces its pending action. Other choices stay disabled. Question prompts identify the submitted choice and announce progress. A test holds the response open to [check a pending denial](ui-review/after/denying.png). The keyboard test waits until the action is enabled before moving focus. It passed three isolated runs and the full 35-test suite before the denial test was added.
 
 Done, Stop and the first streamed block have short fades with normal motion. Reduced motion stays immediate. Incoming image sizes stay beside the filename. Kept the conversation loading timing and viewer close behavior after comparing the conflicting feedback.
+
+Opus scored 09a685b 9/10 and Fable scored it 8/10. Fable found the phone transition abrupt and saw the avatar jump as the transcript replaced the skeleton. Opus thought the layouts matched. Checking consecutive frames confirmed a 25px shift. Both saw Done flicker. Opus also found that signing out immediately erased unsent work. All 36 browser tests passed across two runs after the first process received SIGTERM. All 19 screenshot audits and 20 web tests passed.
+
+### Round 17
+
+[Sign out](ui-review/after/signout.png) now asks for confirmation and warns that drafts and queued messages will be deleted. It always asks because another tab can write new drafts while Settings is open. Cancel preserves the drafts. The confirmation shares the error handling and busy state of Revoke. The motion test checks avatar placement against a one-line message and verifies that Done stays disabled while Hermes works. A pending question or approval still hides Done.
+
+Kept the transcript visible through loading. A fade from zero brought back the blank interval in earlier tests. Kept static reduced motion, immediate streaming updates and two-line titles to avoid animating every token or hiding context. A placeholder cannot predict every message height. Remote image dimensions would require a change to the attachment data contract. Retry controls, attachment alignment, inbox overflow cues, viewer closing overlap and destructive button styling remain open suggestions.
 
 ## Evidence
 
