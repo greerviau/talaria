@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 | Round 15 | Round 16 |
-| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
-| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        | 8        | 9        |
-| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        | 8        | 8        |
+| Reviewer  | Round 8 | Round 9 | Round 10 | Round 11 | Round 12 | Round 13 | Round 14 | Round 15 | Round 16 | Round 17 |
+| --------- | ------- | ------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
+| Opus 5.5  | 7       | 8       | 8        | 8        | 8        | 9        | 9        | 8        | 9        | 9        |
+| Fable 5.2 | 7       | 8       | 8        | 8        | 8        | 8        | 8        | 8        | 8        | 8        |
 
 ### Round 8
 
@@ -180,6 +180,18 @@ Opus scored 09a685b 9/10 and Fable scored it 8/10. Fable found the phone transit
 [Sign out](ui-review/after/signout.png) now asks for confirmation and warns that drafts and queued messages will be deleted. It always asks because another tab can write new drafts while Settings is open. Cancel preserves the drafts. The confirmation shares the error handling and busy state of Revoke. The motion test checks avatar placement against a one-line message and verifies that Done stays disabled while Hermes works. A pending question or approval still hides Done.
 
 Kept the transcript visible through loading. A fade from zero brought back the blank interval in earlier tests. Kept static reduced motion, immediate streaming updates and two-line titles to avoid animating every token or hiding context. A placeholder cannot predict every message height. Remote image dimensions would require a change to the attachment data contract. Retry controls, attachment alignment, inbox overflow cues, viewer closing overlap and destructive button styling remain open suggestions.
+
+Opus scored 30df8ed 9/10 and Fable scored it 8/10. Both found the loading geometry and composer stable. Fable wanted stronger separation between the sign-out confirmation and Settings, distinct treatments for Retry and Discard, and a 150 ms delay to avoid a possible skeleton flash. The recording held the request for 950 ms. Neither reviewer observed the fast-load case. The backdrop already dims Settings, but the two dialogs have similar widths.
+
+Opus had no blockers. Open suggestions include actions on each failed message, Undo for Mark done, removing the gray hover fill in the viewer, and aligning desktop controls. Fable also flagged the viewer controls during close, green pending denial, clipped inbox previews, loading announcements and active navigation semantics. Opus found the viewer handoff continuous. Both reviewed screenshots, recordings and source. Neither tested a physical phone.
+
+The production build, typecheck, lint, 36 browser tests, 20 web tests and 20 screenshot audits passed. The 36 server tests passed after the last server change. Each screenshot audit checked axe results and horizontal overflow.
+
+## Decision
+
+Stopped after 17 rounds without pushing or opening a PR. No build earned two scores of 9. Fable scored the last nine builds 8/10. Opus scored four of the last five 9/10. The last two rounds fixed a measured layout shift, ambiguous approval feedback and a missing sign-out warning without changing the score pair.
+
+Kept the immediate loading layout because delaying it previously left a blank interval. Kept reduced motion static and the composer labels visible so replies and new messages stay distinguishable. More timing changes based on the same delayed recording would trade one reported defect for another. The next useful evidence is a physical phone recording with fast and slow requests, a screen reader check, and a retry with several failed sends.
 
 ## Evidence
 
