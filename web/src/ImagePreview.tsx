@@ -1,5 +1,5 @@
 import { Download, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export function isImage(mime: string) {
   return /^image\/(jpeg|png|gif|webp|avif)$/.test(mime)
@@ -57,27 +57,40 @@ export function ImagePreview({
   }, [zoom])
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
-  useLayoutEffect(() => {
+  const animatePreview = useCallback((closing: boolean) => {
     const source = preview.current
     const image = fullImage.current
-    if (
-      !open ||
-      !image ||
-      !source ||
-      !matchMedia('(prefers-reduced-motion: no-preference)').matches
-    )
-      return
+    if (!image || !source || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
     const start = source.getBoundingClientRect()
-    const end = image.getBoundingClientRect()
+    const end = image.parentElement?.getBoundingClientRect()
+    const thumbnail = source.querySelector('img')
+    if (!end?.width || !end.height || !thumbnail?.naturalWidth) return
+    const fit = Math.min(
+      1,
+      end.width / thumbnail.naturalWidth,
+      end.height / thumbnail.naturalHeight,
+    )
     const x = start.x + start.width / 2 - end.x - end.width / 2
     const y = start.y + start.height / 2 - end.y - end.height / 2
-    const scale = Math.min(start.width / end.width, start.height / end.height, 1)
-    const animation = image.animate(
-      [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }],
-      { duration: 190, easing: 'ease-out' },
+    const scale = Math.min(
+      start.width / (thumbnail.naturalWidth * fit),
+      start.height / (thumbnail.naturalHeight * fit),
+      1,
     )
-    return () => animation.cancel()
-  }, [open])
+    return image.animate(
+      [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }],
+      {
+        duration: 180,
+        easing: closing ? 'ease-in' : 'ease-out',
+        direction: closing ? 'reverse' : 'normal',
+      },
+    )
+  }, [])
+  useLayoutEffect(() => {
+    if (!open) return
+    const animation = animatePreview(false)
+    return () => animation?.cancel()
+  }, [open, animatePreview])
   if (failed) return <span className="preview-error">Preview unavailable</span>
   return (
     <>
@@ -100,6 +113,8 @@ export function ImagePreview({
         aria-label={`Image preview: ${draft ? 'Draft - ' : ''}${name}`}
         onClose={async (event) => {
           const dialog = event.currentTarget
+          if (dialog.open) return
+          if (!zoom) animatePreview(true)
           await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished))
           if (!dialog.open) {
             setOpen(false)

@@ -15,6 +15,11 @@ export function Loading({
   return (
     <div className={conversation ? 'loading chat' : 'loading'} aria-live="polite">
       <span className="sr-only">{label}</span>
+      {conversation && (
+        <div className="day transcript" aria-hidden="true">
+          <span className="day-placeholder" />
+        </div>
+      )}
       <div
         className={conversation ? 'skeleton conversation transcript' : 'skeleton'}
         aria-hidden="true"

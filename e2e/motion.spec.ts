@@ -79,9 +79,40 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await input.press('Enter')
       await expect(page.locator('.pending')).toContainText('And the last one?')
       expect((await header.boundingBox())?.y).toBe(before?.y)
-      await pause(640)
+      let resume!: () => void
+      const history = new Promise<void>((resolve) => {
+        resume = resolve
+      })
+      await page.route(`**/api/chats/${chatId}`, async (route) => {
+        await history
+        await route.continue()
+      })
+      const accepted = page.waitForResponse('**/api/send')
+      await pause(500)
       release()
+      await accepted
+      await expect
+        .poll(() =>
+          page.evaluate(async () => {
+            const db = await new Promise<IDBDatabase>((resolve) => {
+              const request = indexedDB.open('talaria')
+              request.onsuccess = () => resolve(request.result)
+            })
+            const count = db.transaction('outbox').objectStore('outbox').count()
+            db.close()
+            return new Promise<number>((resolve) => {
+              count.onsuccess = () => resolve(count.result)
+            })
+          }),
+        )
+        .toBe(0)
+      await pause(200)
+      const copies = page.locator('.owner').filter({ hasText: 'And the last one?' })
+      await expect(copies).toHaveCount(1)
+      await expect(copies).toBeVisible()
+      resume()
       await expect(page.locator('.arrival .sent')).toBeVisible()
+      await expect(copies).toHaveCount(1)
       await expect(page.locator('.pending')).toHaveCount(0)
       expect((await input.boundingBox())?.y).toBe(composer?.y)
       await expect(page.locator('.chat .working')).toBeVisible()

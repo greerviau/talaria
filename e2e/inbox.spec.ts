@@ -43,6 +43,7 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   await reply.fill('Leave it as scheduled.')
   await reply.press('Enter')
   await expect(page.locator('.you').last()).toContainText('Leave it')
+  await expect(page.locator('.you').last().getByRole('img', { name: 'Sent' })).toBeVisible()
   expect(core.detail(chatId)?.state).toBe('working')
   core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
   await page.locator('.detail').getByRole('button', { name: 'Done' }).click()

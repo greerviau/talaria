@@ -237,6 +237,7 @@ test('serves files and avatar bytes, and routes chat changes and prompt answers 
   const chat = `chats/${chatId}`
   const detail = await (await api(chat, cookie)).json()
   expect(detail.messages).toHaveLength(1)
+  expect(detail.messages[0].id).toBe('owner:draft')
   const file = await api(`files/${detail.messages[0].files[0].id}`, cookie)
   expect(file.headers.get('content-disposition')).toContain(
     "attachment; filename*=UTF-8''sample%20file.html",

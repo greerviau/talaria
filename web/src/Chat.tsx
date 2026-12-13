@@ -126,7 +126,25 @@ function Transcript({
   follow: React.RefObject<boolean>
   photoUrl?: string
 }) {
-  const pending = queue.entries.filter(({ entry }) => entry.message.chatId === chat.id)
+  // A successful POST removes the outbox record before the refreshed transcript can arrive.
+  const [pending, setPending] = useState<Queue['entries']>([])
+  useLayoutEffect(() => {
+    setPending((previous) => {
+      const items = new Map(
+        previous
+          .filter(({ entry }) => !entry.error)
+          .map((item) => [`owner:${item.entry.message.id}`, item]),
+      )
+      for (const item of queue.entries) {
+        if (item.entry.message.chatId === chat.id) items.set(`owner:${item.entry.message.id}`, item)
+      }
+      if (!items.size && !previous.length) return previous
+      for (const message of chat.messages) {
+        items.delete(message.id)
+      }
+      return Array.from(items.values())
+    })
+  }, [queue.entries, chat.id, chat.messages])
   const [historyLength] = useState(chat.messages.length)
   const [behind, setBehind] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
@@ -205,10 +223,23 @@ function Transcript({
           {pending.map(({ entry: { message, error } }) => (
             <div className="owner pending" key={message.id}>
               <div className="you">
-                {message.text}
-                {message.files.length > 0 && (
-                  <div>{message.files.map((file) => file.name).join(', ')}</div>
-                )}
+                <span className="sr-only">You</span>
+                {message.text && <span>{message.text}</span>}
+                {message.files.map((file, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Queued attachments are immutable and may have duplicate names.
+                  <Fragment key={index}>
+                    {isImage(file.mime) ? (
+                      <div className="picture">
+                        <img alt={file.name} src={`data:${file.mime};base64,${file.data}`} />
+                      </div>
+                    ) : (
+                      <div className="file-info">
+                        <FileText size={22} />
+                        {file.name}
+                      </div>
+                    )}
+                  </Fragment>
+                ))}
                 <div className="delivery" aria-live="polite">
                   {error ? 'Failed' : queue.offline ? 'Queued' : 'Sending'}
                 </div>
@@ -361,6 +392,7 @@ export function Chat({ queue, initialTitle, device, id, messageId, close, visibl
               ? (initialTitle ?? 'Loading conversation...')
               : 'Conversation unavailable')}
         </h1>
+        {!chat && error === undefined && <div className="action-space" aria-hidden="true" />}
         {chat && !working && (
           <button
             type="button"
@@ -492,7 +524,21 @@ export function Chat({ queue, initialTitle, device, id, messageId, close, visibl
           {failure || errorText(error)}
         </p>
       )}
-      {!chat && error === undefined && <Loading label="Loading conversation..." conversation />}
+      {!chat && error === undefined && (
+        <>
+          <div className="history loading-history">
+            <Loading label="Loading conversation..." conversation />
+          </div>
+          <div className="foot" aria-hidden="true" inert>
+            <div className="tools">Reply</div>
+            <div className="compose-box">
+              <div className="bar">
+                <textarea disabled rows={1} placeholder="Write a reply" />
+              </div>
+            </div>
+          </div>
+        </>
+      )}
       {chat && (
         <>
           <Transcript

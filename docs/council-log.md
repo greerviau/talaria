@@ -100,10 +100,10 @@ Open findings from round 7 include the following.
 
 The follow-up brief adds recordings of the same synthetic exchange at 390 x 844 with normal and reduced motion. Reviews still cover the whole UI. The clips use Chromium on Hermes with delayed requests, not a physical phone. The pre-motion build is b8c5e6a.
 
-| Reviewer  | Round 8 |
-| --------- | ------- |
-| Opus 5.5  | 7       |
-| Fable 5.2 | 7       |
+| Reviewer  | Round 8 | Round 9 |
+| --------- | ------- | ------- |
+| Opus 5.5  | 7       | 8       |
+| Fable 5.2 | 7       | 8       |
 
 ### Round 8
 
@@ -114,6 +114,16 @@ The full browser run caught two failures. The test released the request before t
 ### Round 9
 
 Pending replies now come from the local outbox. The app keeps the header and input steady, carries the selected title through loading and places the agent name above the activity indicator. Skeletons wait 160 ms in both modes. The viewer expands from the tapped preview and fades on close. Tests hold the send request open to check the text, header and composer positions. Other suggestions about settings, permanent approvals and discard confirmation remain outside this motion pass. The phone action label follows the earlier decision.
+
+Both judges scored d258aac 8/10. Opus spotted one missing frame after the outbox drained. Fable saw a late check. Both wanted a stable loading layout, an avatar and working label that appear together, and a return transition for images. The browser run passed 31 of 32 tests. The failing inbox test treated the new pending bubble as evidence of delivery.
+
+### Round 10
+
+New owner messages use the existing send ID prefixed with `owner:` so a delayed history refresh can replace exactly the right pending bubble. Older message IDs are unchanged. The inbox test now waits for the sent check. Both motion tests hold the history request after the outbox empties, then check for exactly one visible reply before and after release.
+
+Loading reserves space for header actions, shows an inert composer and aligns the skeleton with the day divider. The whole working indicator enters together. Queued images use the sent image dimensions. The viewer uses the fitted image bounds and reverses the transition when closed at fit size. A zoomed preview fades out to avoid moving across a panned image.
+
+Kept the stable composer height over reclaiming the Stop row and kept static reduced-motion cues. Loading uses a polite live region because a second status role conflicted with offline announcements. The delete dialog already focuses Cancel, covered by the screenshot test. File metadata, discard controls and the Done label retain the earlier tradeoffs.
 
 ## Evidence
 

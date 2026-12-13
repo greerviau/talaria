@@ -1124,6 +1124,13 @@ input::placeholder {
   max-width: 100%;
   padding: 8px;
 }
+.pending .picture {
+  cursor: default;
+}
+.delivery,
+.you .sent {
+  min-width: 84px;
+}
 .you .picture {
   margin-inline: auto;
 }
@@ -1318,6 +1325,8 @@ dialog > header.flex > button {
 .loading {
   overflow: hidden;
   max-width: 44rem;
+}
+.loading:not(.chat) {
   padding: 24px 16px;
 }
 .skeleton {
@@ -1371,7 +1380,7 @@ dialog > header.flex > button {
     animation: appear 150ms ease-out;
   }
   .skeleton {
-    animation: breathe 1.6s ease-in-out infinite;
+    animation: loading-pulse 1.6s ease-in-out infinite;
   }
   .activity i {
     animation: lift 1.2s ease-in-out infinite;
@@ -1386,11 +1395,11 @@ dialog > header.flex > button {
   .streaming > :last-child::after {
     animation: breathe 1s ease-in-out infinite;
   }
-  .history {
-    animation: reveal-chat 140ms ease-out;
+  .history:not(.loading-history) {
+    animation: appear 140ms ease-out;
   }
   .pending,
-  .working .by,
+  .chat .working,
   .menu {
     animation: enter 160ms ease-out;
   }
@@ -1408,6 +1417,13 @@ dialog > header.flex > button {
   dialog:not([open])::backdrop {
     opacity: 0;
   }
+  .viewer,
+  .viewer::backdrop {
+    transition-duration: 180ms;
+  }
+  .viewer[open] .viewer-tools {
+    animation: appear 100ms 80ms backwards;
+  }
   @starting-style {
     dialog[open],
     dialog[open]::backdrop {
@@ -1415,14 +1431,14 @@ dialog > header.flex > button {
     }
   }
 
-  @keyframes reveal-chat {
-    from {
-      opacity: 0.65;
-    }
-  }
   @keyframes appear {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes loading-pulse {
+    50% {
+      opacity: 0.64;
     }
   }
   @keyframes breathe {
@@ -1463,7 +1479,6 @@ dialog > header.flex > button {
 .detail .loading {
   max-width: none;
   flex: 1;
-  margin-bottom: 140px;
 }
 .delivery {
   color: var(--metadata);
@@ -1479,4 +1494,17 @@ dialog > header.flex > button {
   z-index: 2;
   box-shadow: var(--shadow);
   pointer-events: none;
+}
+.action-space {
+  width: 120px;
+  height: var(--control-size);
+}
+.loading .day {
+  margin: 0 auto 20px;
+}
+.day-placeholder {
+  width: 48px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--rule);
 }
