@@ -1,3 +1,4 @@
+import { SquarePen } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
 import { errorText, restore, type Session } from './api.ts'
@@ -18,6 +19,7 @@ function route() {
 
 function Mailbox({ session, children }: { session: Session; children: ReactNode }) {
   const [{ id, messageId, searching }, setRoute] = useState(route)
+  const newMessage = useRef<HTMLTextAreaElement>(null)
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
   const pendingOpen = useRef<string | null>(null)
@@ -86,8 +88,10 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       <Outbox device={session.id} />
       <main className={id ? 'opened' : ''} onInputCapture={cancelOpen}>
         <Inbox
+          newMessage={newMessage}
           device={session.id}
           selected={id}
+          selectedMessage={messageId}
           open={open}
           closeChat={closeChat}
           searching={searching}
@@ -110,8 +114,20 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
             visible={visible && !settings}
           />
         ) : (
-          <section className="detail">
-            <p className="empty">Open a conversation to read it here.</p>
+          <section className="detail welcome">
+            <span className="mark" aria-hidden="true" />
+            <h1>{searching ? 'Search conversations' : 'Your conversations'}</h1>
+            <p>
+              {searching
+                ? 'Select a result to read the message in context.'
+                : 'Choose a conversation from the list or start a new one.'}
+            </p>
+            {!searching && (
+              <button type="button" className="primary" onClick={() => newMessage.current?.focus()}>
+                <SquarePen size={18} />
+                New conversation
+              </button>
+            )}
           </section>
         )}
         {settings && (
@@ -151,15 +167,17 @@ export function App() {
     }
   }, [])
   if (session === undefined)
-    return (
-      error && (
-        <div className="empty">
-          {error}
-          <button type="button" onClick={() => location.reload()}>
-            Retry
-          </button>
-        </div>
-      )
+    return error ? (
+      <div className="empty">
+        {error}
+        <button type="button" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </div>
+    ) : (
+      <p className="empty" aria-live="polite">
+        Opening Talaria...
+      </p>
     )
   const notice = (update || installFailed) && (
     <div className="notice">

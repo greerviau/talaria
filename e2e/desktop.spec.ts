@@ -38,3 +38,30 @@ test('keeps a draft through a failed refresh and stays in the app after a direct
   await page.locator('.detail').getByRole('button', { name: 'Done' }).click()
   await expect(page).toHaveURL(`${origin}/`)
 })
+
+test('keyboard navigation between mailbox, conversation and actions', async ({ page, server }) => {
+  server.core.receive('hermes', {
+    id: randomUUID(),
+    messageId: randomUUID(),
+    type: 'message',
+    proactive: true,
+    text: 'Keyboard test',
+  })
+  await signIn(page, server)
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'New conversation' })).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const row = page.locator('.row')
+  await row.focus()
+  await page.keyboard.press('Enter')
+  const actions = page.getByRole('button', { name: 'Conversation actions' })
+  await actions.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Rename' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(actions).toBeFocused()
+  await expect(actions).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(row).toBeFocused()
+})

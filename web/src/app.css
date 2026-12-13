@@ -57,8 +57,7 @@ svg {
 a {
   color: var(--action);
 }
-.primary,
-.primary:enabled:hover {
+.primary {
   background: var(--action);
   color: var(--on-action);
 }
@@ -89,11 +88,13 @@ main {
   padding: 8px 12px 8px 24px;
   min-height: 72px;
 }
+.top h1 {
+  margin-right: auto;
+}
 .wordmark {
   display: block;
   width: 120px;
   height: 32px;
-  margin-right: auto;
   mask: url("../../design/logo-wordmark.svg") center / contain no-repeat;
   background: linear-gradient(90deg, var(--action) 28%, var(--ink) 28%);
 }
@@ -135,7 +136,8 @@ main {
   overflow: auto;
   flex: 1;
   overscroll-behavior: contain;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
 }
 .row {
   position: relative;
@@ -224,7 +226,7 @@ time {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.results .snippet {
+:where(.results) .snippet {
   -webkit-line-clamp: 4;
 }
 .foot {
@@ -303,6 +305,7 @@ mark {
 }
 .empty {
   padding: 32px 24px;
+  overflow-wrap: anywhere;
 }
 .heading {
   padding: 8px;
@@ -333,6 +336,7 @@ mark {
   position: relative;
 }
 .menu {
+  box-shadow: var(--shadow);
   position: absolute;
   right: 0;
   top: 48px;
@@ -341,6 +345,9 @@ mark {
   padding: 8px;
   border-radius: 12px;
   z-index: 2;
+}
+.menu button:where(:last-child) {
+  color: var(--failure);
 }
 .menu button {
   width: 100%;
@@ -446,8 +453,8 @@ mark {
   letter-spacing: -0.035em;
 }
 pre {
-  background: #192d2c;
-  color: #eef7f1;
+  background: var(--code-bg);
+  color: var(--code-ink);
   border-radius: 12px;
   padding: 16px;
   margin: 12px 0 16px;
@@ -474,7 +481,6 @@ table {
   text-align: right;
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
-  margin: 8px 0 24px;
 }
 td,
 th {
@@ -490,11 +496,10 @@ td:first-child,
 th:first-child {
   text-align: left;
 }
-td:last-child {
-  color: var(--action);
-  font-weight: 600;
-}
+
 .login {
+  background: var(--panel);
+  padding: 16px;
   justify-content: center;
   align-items: center;
   overflow: auto;
@@ -508,6 +513,8 @@ dialog {
 }
 .login form {
   margin: auto 0;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
 }
 .login label {
   margin: 24px 0;
@@ -566,10 +573,6 @@ label.preference {
 .updates {
   overflow-wrap: anywhere;
   font-size: var(--list-size);
-}
-.updates h3 {
-  font-size: 18px;
-  margin: 0;
 }
 .updates :where(.flex) > button {
   color: var(--action);
@@ -634,20 +637,39 @@ label.preference {
 @media (width >= 880px) {
   .side {
     border-right: 1px solid var(--rule);
-    flex: 0 0 412px;
+    flex: 0 0 clamp(352px, 32vw, 424px);
+    background: var(--panel);
   }
   .top,
   .heading {
-    min-height: 92px;
+    min-height: 80px;
+  }
+  .side .scroll {
+    padding: 8px 12px;
+  }
+  .side .foot {
+    padding: 12px 24px 16px;
   }
   .row {
-    padding-block: 12px;
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .row::after {
+    inset-inline: 12px;
+  }
+  .row.selected::before,
+  .row.selected::after,
+  .row:has(+ .selected)::after {
+    display: none;
+  }
+  .row.selected {
+    box-shadow: inset 0 0 0 1px var(--action);
   }
   .snippet {
     font-size: var(--list-size);
   }
   .heading {
-    padding: 20px 32px;
+    padding: 16px 32px;
   }
   .heading h1 {
     font-size: 22px;
@@ -658,7 +680,7 @@ label.preference {
   .detail .foot {
     background: var(--paper);
     border: 0;
-    padding: 12px 0 24px;
+    padding: 12px 0 16px;
     width: min(640px, 100% - 64px);
     margin: 0 auto;
   }
@@ -699,8 +721,10 @@ label.preference {
   }
 }
 .prompt {
-  border-top: 1px solid var(--rule);
-  padding-top: 16px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  border-radius: 16px;
+  padding: 16px;
   margin-top: 16px;
 }
 .prompt .reason {
@@ -719,17 +743,20 @@ label.preference {
   gap: 8px;
   flex-wrap: wrap;
 }
+.choice .more {
+  flex: 0 0 auto;
+}
+.approval .choice {
+  --choice-width: auto;
+}
 .choice + .choice {
   margin-top: 8px;
 }
 .choice button {
-  flex: 1 1 100px;
+  flex: 1 1 var(--choice-width, 100px);
   font-size: var(--list-size);
   padding: 0 8px;
   overflow-wrap: anywhere;
-}
-.choice .more {
-  flex: 0 0 72px;
 }
 #root {
   height: 100dvh;
@@ -755,4 +782,126 @@ label.preference {
 .notice span {
   max-height: 15dvh;
   overflow: auto;
+}
+.welcome {
+  justify-content: center;
+  align-items: center;
+  padding: 32px;
+  gap: 12px;
+  text-align: center;
+  overflow: auto;
+}
+.mark {
+  background: var(--action);
+  mask: url("../../design/logo.svg") center / contain no-repeat;
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+.welcome h1 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.welcome p {
+  max-width: 36ch;
+  text-wrap: balance;
+  color: var(--metadata);
+}
+.welcome button {
+  padding: 0 16px;
+  margin-top: 12px;
+}
+.snippet,
+.empty:not([role="alert"]) {
+  color: var(--metadata);
+}
+.unread .snippet {
+  color: var(--ink);
+}
+.primary:disabled {
+  color: var(--metadata);
+  background: var(--rule);
+}
+.primary:focus-visible {
+  outline-color: var(--on-action);
+  outline-offset: -5px;
+}
+.primary:enabled:hover {
+  background: color-mix(in srgb, var(--action), var(--ink) 12%);
+}
+.bar button:where(:focus-visible) {
+  outline-offset: -5px;
+}
+.tools {
+  overflow-wrap: anywhere;
+  gap: 8px;
+  font-size: 14px;
+}
+.tools button {
+  flex: none;
+}
+.tools:has(+ [hidden]) {
+  margin-bottom: 0;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 12px 0 16px;
+  border-radius: 8px;
+}
+table {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.chat :not(pre) > code {
+  background: var(--panel);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.chat blockquote {
+  margin: 16px 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--edge);
+  color: var(--metadata);
+}
+.chat :is(ul, ol) {
+  padding-left: 24px;
+}
+.chat li + li {
+  margin-top: 4px;
+}
+dialog {
+  box-shadow: var(--shadow);
+  padding-top: 0;
+  scroll-padding-top: 72px;
+}
+dialog header {
+  position: sticky;
+  top: 0;
+  padding: 8px 0;
+  background: var(--paper);
+  z-index: 1;
+}
+dialog h3,
+.updates h3 {
+  font-size: 17px;
+  margin: 0;
+}
+dialog :is(section, h3):not(.updates, section h3) {
+  margin-top: 24px;
+}
+dialog section:not(.updates) > p {
+  margin-top: 8px;
+  color: var(--metadata);
+}
+.device button {
+  flex: none;
+}
+@media (max-width: 375px) {
+  dialog,
+  .prompt {
+    padding-inline: 12px;
+  }
+  .choice button {
+    font-size: 14px;
+  }
 }

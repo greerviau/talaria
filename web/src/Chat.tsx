@@ -10,6 +10,11 @@ import { Prompt } from './Prompt.tsx'
 
 const plugins = [remarkGfm]
 const components = {
+  table: ({ children }: { children?: React.ReactNode }) => (
+    <div className="table-wrap">
+      <table>{children}</table>
+    </div>
+  ),
   // Inline images in untrusted Markdown must never make requests on their own.
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
   a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
@@ -186,6 +191,11 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
   const path = chatPath(id)
   const { value: chat, error } = useResource<Detail>(path)
   const [failure, fail] = useState('')
+  const back = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    back.current?.focus()
+  }, [])
+  const trigger = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState(false)
   const follow = useRef(true)
   useEffect(() => {
@@ -201,6 +211,7 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
     return () => window.removeEventListener('online', mark)
   }, [path, chat?.unread, visible])
   async function act(action: 'stop' | 'done' | 'reopen' | 'rename' | 'delete') {
+    if (menu) trigger.current?.focus()
     setMenu(false)
     const title =
       action === 'rename' ? prompt('Conversation title', chat?.title)?.trim() : undefined
@@ -222,10 +233,13 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
   return (
     <section className="detail" aria-label="Conversation">
       <header className="heading">
-        <button type="button" className="back" aria-label="Back" onClick={close}>
+        <button type="button" ref={back} className="back" aria-label="Back" onClick={close}>
           <ArrowLeft size={22} />
         </button>
-        <h1>{chat?.title}</h1>
+        <h1>
+          {chat?.title ??
+            (error === undefined ? 'Loading conversation...' : 'Conversation unavailable')}
+        </h1>
         {chat && !working && (
           <button type="button" className="finish" onClick={() => act(done ? 'reopen' : 'done')}>
             {done ? (
@@ -248,12 +262,17 @@ export function Chat({ device, id, messageId, close, visible }: ChatProps) {
               if (!event.currentTarget.contains(event.relatedTarget)) setMenu(false)
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') setMenu(false)
+              if (event.key === 'Escape') {
+                setMenu(false)
+                trigger.current?.focus()
+              }
             }}
           >
             <button
               type="button"
+              ref={trigger}
               aria-label="Conversation actions"
+              title="Conversation actions"
               aria-expanded={menu}
               onClick={() => setMenu(!menu)}
             >

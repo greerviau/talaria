@@ -11,6 +11,7 @@ function attachment(file: File) {
 }
 
 type ComposerProps = {
+  newMessage?: React.RefObject<HTMLTextAreaElement | null>
   device: string
   waiting?: boolean
   chatId?: string
@@ -21,6 +22,7 @@ type ComposerProps = {
 }
 
 export function Composer({
+  newMessage,
   device,
   waiting,
   chatId,
@@ -35,7 +37,8 @@ export function Composer({
   const [{ text, files, revision }, setDraft] = useState<Draft>({ text: '', files: [] })
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
-  const input = useRef<HTMLTextAreaElement>(null)
+  const reply = useRef<HTMLTextAreaElement>(null)
+  const input = newMessage ?? reply
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     const share = !chatId && params.get('share')
@@ -61,7 +64,7 @@ export function Composer({
     restore()
       .catch((error) => setError(errorText(error)))
       .finally(() => setBusy(false))
-  }, [chatId, device, key])
+  }, [chatId, device, key, input])
 
   function edit(value: Draft) {
     const draft = { ...value, revision: crypto.randomUUID() }
@@ -98,15 +101,18 @@ export function Composer({
   return (
     <form
       className="foot"
+      aria-label={chatId ? 'Reply' : 'Start a conversation'}
       onSubmit={(event) => {
         event.preventDefault()
         void send()
       }}
     >
       <div className="tools">
-        <label htmlFor={id}>
-          {waiting ? 'Waiting for your answer' : agent ? `Reply to ${agent}` : 'New conversation'}
-        </label>
+        {waiting ? (
+          <span aria-live="polite">Waiting for your answer</span>
+        ) : (
+          <label htmlFor={id}>{agent ? `Reply to ${agent}` : 'New conversation'}</label>
+        )}
         {onStop && (
           <button type="button" className="outline" onClick={onStop}>
             <Square size={15} fill="currentColor" />
@@ -135,6 +141,7 @@ export function Composer({
           <button
             type="button"
             aria-label="Attach file"
+            title="Attach file"
             disabled={busy}
             onClick={() => picker.current?.click()}
           >
@@ -169,6 +176,7 @@ export function Composer({
             className="primary"
             type="submit"
             aria-label="Send message"
+            title="Send message (Enter)"
             disabled={busy || (!text.trim() && !files.length)}
           >
             <ArrowUp size={22} />

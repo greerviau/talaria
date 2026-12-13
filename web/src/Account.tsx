@@ -52,7 +52,7 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
         </label>
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>
-          Sign in
+          {busy ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
     </main>
@@ -97,7 +97,14 @@ export function Settings({
     <dialog ref={dialog} aria-labelledby="settings" onClose={close}>
       <header className="flex">
         <h2 id="settings">Settings</h2>
-        <button type="button" aria-label="Close" onClick={close}>
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={() => {
+            dialog.current?.close()
+            close()
+          }}
+        >
           <X />
         </button>
       </header>

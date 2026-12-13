@@ -94,28 +94,47 @@ export function Highlight({
   )
 }
 
-type Selection = { selected: string | null; open: (id: string, messageId?: string) => void }
+type Selection = {
+  selected: string | null
+  selectedMessage?: string
+  open: (id: string, messageId?: string) => void
+}
 export function Row({
   chat,
   hit,
   query,
   selected,
+  selectedMessage,
   open,
 }: Selection & {
   chat: Conversation
   hit?: Hit
   query?: string
 }) {
+  const current = selected === chat.id && (!hit || selectedMessage === hit.messageId)
+  const row = useRef<HTMLButtonElement>(null)
+  const wasCurrent = useRef(false)
+  useEffect(() => {
+    if (wasCurrent.current && !selected && document.activeElement === document.body)
+      row.current?.focus()
+    wasCurrent.current = current
+  }, [current, selected])
   const reason = chat.state === 'inbox' ? chat.reason : chat.state
   const [Icon, label] = reasons[reason]
   const preview =
     chat.reason === 'reply'
-      ? chat.snippet.replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1')
+      ? (chat.snippet
+          .split(/\n\s*(?:\||```|~~~)/, 1)[0]
+          ?.trim()
+          .replace(/^#{1,6}\s+/gm, '')
+          .replace(/\*\*([^*]+)\*\*/g, '$1') ?? '')
       : chat.snippet
   return (
     <button
       type="button"
-      className={`row ${reason} ${chat.unread ? 'unread' : ''} ${selected === chat.id ? 'selected' : ''}`}
+      className={`row ${reason} ${chat.unread ? 'unread' : ''} ${current ? 'selected' : ''}`}
+      ref={row}
+      aria-current={current ? 'true' : undefined}
       onClick={() => open(chat.id, hit?.messageId)}
     >
       <span className="meta">
@@ -137,6 +156,7 @@ export function Row({
 }
 
 type InboxProps = Selection & {
+  newMessage: React.RefObject<HTMLTextAreaElement | null>
   device: string
   settings: () => void
   openAfterSend: (messageId: string) => void
@@ -145,6 +165,7 @@ type InboxProps = Selection & {
   search: (value: boolean) => void
 }
 export function Inbox({
+  newMessage,
   device,
   settings,
   openAfterSend,
@@ -170,7 +191,7 @@ export function Inbox({
   )
   const chats = list.value?.filter((chat) => chat.state === view)
   return (
-    <aside className="side">
+    <aside className="side" aria-label="Mailbox">
       {searching ? (
         <>
           <div className="search">
@@ -193,6 +214,12 @@ export function Inbox({
             </div>
           </div>
           <div className="scroll results">
+            {!term && <p className="empty">Search messages across Inbox, Working and Done.</p>}
+            {term && !hits.value && hits.error === undefined && (
+              <p className="empty" aria-live="polite">
+                Searching...
+              </p>
+            )}
             {hits.error !== undefined && (
               <p className="empty" role="alert">
                 {errorText(hits.error)}
@@ -207,17 +234,28 @@ export function Inbox({
                 {...selection}
               />
             ))}
-            {hits.value?.length === 0 && <p className="empty">No matches. Try another word.</p>}
+            {hits.value?.length === 0 && (
+              <p className="empty" aria-live="polite">
+                No matches. Try another word.
+              </p>
+            )}
           </div>
         </>
       ) : (
         <>
           <header className="top">
-            <Wordmark />
-            <button type="button" aria-label="Settings" onClick={settings}>
+            <h1>
+              <Wordmark />
+            </h1>
+            <button type="button" aria-label="Settings" title="Settings" onClick={settings}>
               <Gear size={21} />
             </button>
-            <button type="button" aria-label="Search conversations" onClick={() => search(true)}>
+            <button
+              type="button"
+              aria-label="Search conversations"
+              title="Search conversations"
+              onClick={() => search(true)}
+            >
               <Search size={22} />
             </button>
           </header>
@@ -242,6 +280,11 @@ export function Inbox({
             ))}
           </nav>
           <div className="scroll" key={view}>
+            {!chats && list.error === undefined && (
+              <p className="empty" aria-live="polite">
+                Loading conversations...
+              </p>
+            )}
             {list.error !== undefined && (
               <p className="empty" role="alert">
                 {errorText(list.error)}
@@ -250,12 +293,17 @@ export function Inbox({
             {chats?.map((chat) => (
               <Row key={chat.id} chat={chat} {...selection} />
             ))}
-            {chats?.length === 0 && <p className="empty">{empty[view]}</p>}
+            {chats?.length === 0 && (
+              <p className="empty" aria-live="polite">
+                {empty[view]}
+              </p>
+            )}
           </div>
         </>
       )}
       <div hidden={searching}>
         <Composer
+          newMessage={newMessage}
           device={device}
           onSending={(messageId) => {
             if (navigator.onLine && !document.hidden && opensNewConversations())
