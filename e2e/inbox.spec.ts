@@ -59,6 +59,26 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   await expect.poll(() => core.detail(chatId)?.state).toBe('inbox')
 })
 
+test('a long conversation scrolls inside the transcript without scrolling the page', async ({
+  page,
+  server,
+}) => {
+  const viewport = { width: 390, height: 844 }
+  await page.setViewportSize(viewport)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Backup log entry\n'.repeat(60) })
+  core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
+  core.send({ id: randomUUID(), chatId, text: 'Summarize the log.' })
+  await signIn(page, server)
+  await page.getByRole('button', { name: /Working.*1/ }).click()
+  await page.locator('.row').click()
+  await expect(page.locator('.you').last()).toBeInViewport()
+  await page.getByLabel('Reply to Hermes').focus()
+  expect(await page.locator('.chat').evaluate((chat) => chat.scrollTop)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(viewport.height)
+})
+
 test('staying in the inbox is a persistent, reversible device preference', async ({
   page,
   server,

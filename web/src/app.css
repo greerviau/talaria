@@ -377,6 +377,7 @@ mark {
   padding: 0 16px;
 }
 .chat {
+  position: relative;
   padding: 24px;
   overflow-wrap: anywhere;
 }
