@@ -1,5 +1,6 @@
-import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
+import { ArrowUp, Folder, Image, Plus, Square, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { ActionMenu } from './ActionMenu.tsx'
 import { encodeFile, errorText } from './api.ts'
 import { DraftImage, isImage } from './ImagePreview.tsx'
 import { wake } from './Outbox.tsx'
@@ -93,6 +94,12 @@ export function Composer({
       })
   }
 
+  function choose(accept: string) {
+    const input = picker.current
+    if (!input || busy) return
+    input.accept = accept
+    input.click()
+  }
   async function send() {
     if (waiting || busy || !(text.trim() || files.length)) return
     setSendingOrRestoring(true)
@@ -119,6 +126,7 @@ export function Composer({
       setSendingOrRestoring(false)
     }
   }
+  const label = agent ? `Reply to ${agent}` : chatId ? 'Reply' : 'New conversation'
   return (
     <form
       className="foot"
@@ -133,8 +141,8 @@ export function Composer({
         {waiting ? (
           <span aria-live="polite">Waiting for your answer</span>
         ) : (
-          <label htmlFor={id}>
-            {agent ? `Reply to ${agent}` : chatId ? 'Reply' : 'New conversation'}
+          <label className={onStop || text || files.length ? undefined : 'sr-only'} htmlFor={id}>
+            {label}
           </label>
         )}
         {saving && !waiting && <Saving />}
@@ -166,15 +174,15 @@ export function Composer({
             ))}
           </div>
           <div className="bar">
-            <button
-              type="button"
-              aria-label="Attach file"
-              title="Attach file"
+            <ActionMenu
+              label="Add attachments"
+              icon={<Plus size={24} />}
               disabled={busy}
-              onClick={() => picker.current?.click()}
-            >
-              <Paperclip size={22} />
-            </button>
+              actions={[
+                { label: 'Photo library', icon: <Image size={20} />, run: () => choose('image/*') },
+                { label: 'Choose files', icon: <Folder size={20} />, run: () => choose('') },
+              ]}
+            />
             <input
               hidden
               type="file"
@@ -192,7 +200,7 @@ export function Composer({
               ref={input}
               id={id}
               rows={1}
-              placeholder={chatId ? 'Write a reply' : 'Start a new topic'}
+              placeholder={onStop ? 'Write a reply' : label}
               autoComplete="off"
               disabled={loading}
               readOnly={busy}

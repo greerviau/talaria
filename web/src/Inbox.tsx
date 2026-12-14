@@ -10,8 +10,9 @@ import {
   Reply,
   Search,
   ShieldAlert,
+  SquarePen,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { opensNewConversations, Wordmark } from './Account.tsx'
 import { type Conversation, errorText, type Hit } from './api.ts'
 import { Composer } from './Composer.tsx'
@@ -21,7 +22,7 @@ import { useResource } from './live.ts'
 const states = { inbox: 'Inbox', working: 'Working', done: 'Done' }
 type View = keyof typeof states
 const empty = {
-  inbox: 'No conversations need you. Start one below.',
+  inbox: 'No conversations need you. Start a new conversation.',
   working: 'Nothing running. Send a message to start a conversation.',
   done: 'Mark a conversation Done to keep it here.',
 }
@@ -151,28 +152,30 @@ export function Row({
       aria-current={current ? 'true' : undefined}
       onClick={() => open(chat.id, hit?.messageId, chat)}
     >
-      <span className="meta">
-        <span className="reason">
-          <Icon size={17} />
-          {hit ? states[chat.state] : reason === 'reply' && !chat.unread ? 'Reply' : label}
-        </span>
-        <Time date={chat.lastActivity} relative />
-        {chat.unread && <span className="dot" role="img" aria-label="Unread" />}
+      <span className="glyph">
+        <Icon size={18} />
       </span>
-      <strong>
-        <Highlight text={chat.title} query={query} />
-      </strong>
+      <span className="subject">
+        <strong>
+          <Highlight text={chat.title} query={query} />
+        </strong>
+        {chat.unread && <span className="dot" role="img" aria-label="Unread" />}
+        <Time date={chat.lastActivity} relative />
+      </span>
       {(hit || preview?.trim() !== chat.title.trim()) && (
         <span className="snippet">
           <Highlight text={hit?.text ?? preview ?? ''} query={query} excerpt />
         </span>
       )}
+      <span className="reason">
+        {hit ? states[chat.state] : reason === 'reply' && !chat.unread ? 'Reply' : label}
+      </span>
     </button>
   )
 }
 
 type InboxProps = Selection & {
-  newMessage: React.RefObject<HTMLTextAreaElement | null>
+  themeSwitch: ReactNode
   device: string
   settings: () => void
   openAfterSend: (messageId: string) => void
@@ -181,7 +184,7 @@ type InboxProps = Selection & {
   search: (value: boolean) => void
 }
 export function Inbox({
-  newMessage,
+  themeSwitch,
   device,
   settings,
   openAfterSend,
@@ -190,6 +193,15 @@ export function Inbox({
   search,
   ...selection
 }: InboxProps) {
+  const newMessage = useRef<HTMLTextAreaElement>(null)
+  const focusNew = useRef(false)
+  useEffect(() => {
+    if (!selection.selected && focusNew.current) {
+      if (searching) return search(false)
+      focusNew.current = false
+      newMessage.current?.focus()
+    }
+  }, [selection.selected, searching, search])
   const [view, setView] = useState<View>('inbox')
   const [query, setQuery] = useState('')
   const [term, setTerm] = useState('')
@@ -207,122 +219,154 @@ export function Inbox({
   )
   const chats = list.value?.filter((chat) => chat.state === view)
   return (
-    <aside className="side" aria-label="Mailbox">
-      {searching ? (
-        <>
-          <div className="search">
-            <div className="flex">
-              <button type="button" aria-label="Back" onClick={() => search(false)}>
-                <ArrowLeft size={22} />
-              </button>
-              <label htmlFor="query">Search all conversations</label>
+    <div className="side">
+      <aside className="mailbox" aria-label="Mailbox">
+        {searching ? (
+          <>
+            <div className="search">
+              <div className="flex">
+                <button type="button" aria-label="Back" onClick={() => search(false)}>
+                  <ArrowLeft size={22} />
+                </button>
+                <label htmlFor="query">Search all conversations</label>
+              </div>
+              <div className="bar">
+                <Search size={22} />
+                <input
+                  type="search"
+                  id="query"
+                  ref={field}
+                  autoComplete="off"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
             </div>
-            <div className="bar">
-              <Search size={22} />
-              <input
-                type="search"
-                id="query"
-                ref={field}
-                autoComplete="off"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+            <div className="scroll results">
+              {!term && <p className="empty">Search messages across Inbox, Working and Done.</p>}
+              {term && !hits.value && hits.error === undefined && <Loading label="Searching..." />}
+              {hits.error !== undefined && (
+                <p className="empty" role="alert">
+                  {errorText(hits.error)}
+                </p>
+              )}
+              {hits.value?.map((hit) => (
+                <Row
+                  key={`${hit.chat.id}/${hit.messageId}`}
+                  chat={hit.chat}
+                  hit={hit}
+                  query={term}
+                  {...selection}
+                />
+              ))}
+              {hits.value?.length === 0 && (
+                <p className="empty" aria-live="polite">
+                  No matches. Try another word.
+                </p>
+              )}
             </div>
-          </div>
-          <div className="scroll results">
-            {!term && <p className="empty">Search messages across Inbox, Working and Done.</p>}
-            {term && !hits.value && hits.error === undefined && <Loading label="Searching..." />}
-            {hits.error !== undefined && (
-              <p className="empty" role="alert">
-                {errorText(hits.error)}
-              </p>
-            )}
-            {hits.value?.map((hit) => (
-              <Row
-                key={`${hit.chat.id}/${hit.messageId}`}
-                chat={hit.chat}
-                hit={hit}
-                query={term}
-                {...selection}
-              />
-            ))}
-            {hits.value?.length === 0 && (
-              <p className="empty" aria-live="polite">
-                No matches. Try another word.
-              </p>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <header className="top">
-            <h1>
-              <Wordmark />
-            </h1>
-            <button type="button" aria-label="Settings" title="Settings" onClick={settings}>
-              <Gear size={21} />
-            </button>
-            <button
-              type="button"
-              aria-label="Search conversations"
-              title="Search conversations"
-              onClick={() => search(true)}
-            >
-              <Search size={22} />
-            </button>
-          </header>
-          <nav className="tabs" aria-label="Conversations">
-            {(Object.keys(states) as View[]).map((state) => (
+          </>
+        ) : (
+          <>
+            <header className="top">
+              <h1>
+                <Wordmark />
+              </h1>
               <button
-                key={state}
                 type="button"
-                aria-pressed={view === state}
-                onClick={() => {
-                  setView(state)
-                  if (!window.matchMedia('(min-width: 880px)').matches) closeChat()
-                }}
+                aria-label="Search conversations"
+                title="Search conversations"
+                onClick={() => search(true)}
               >
-                {states[state]}
-                {state !== 'done' && list.value?.some((chat) => chat.state === state) && (
-                  <span className="count">
-                    {list.value?.filter((chat) => chat.state === state).length ?? 0}
-                  </span>
-                )}
+                <Search size={22} />
               </button>
-            ))}
-          </nav>
-          <div className="scroll" key={view}>
-            {!chats && list.error === undefined && <Loading label="Loading conversations..." />}
-            {list.error !== undefined && (
-              <p className="empty" role="alert">
-                {errorText(list.error)}
-              </p>
-            )}
-            {chats?.map((chat) => (
-              <Row key={chat.id} chat={chat} {...selection} />
-            ))}
-            {chats?.length === 0 && (
-              <p className="empty" aria-live="polite">
-                {empty[view]}
-              </p>
-            )}
-          </div>
-        </>
-      )}
-      <div hidden={searching}>
-        <Composer
-          newMessage={newMessage}
-          device={device}
-          onSending={(messageId) => {
-            if (navigator.onLine && !document.hidden && opensNewConversations())
-              openAfterSend(messageId)
-          }}
-          onSent={() => {
-            setView('inbox')
-            if (!navigator.onLine || !opensNewConversations()) closeChat()
-          }}
-        />
-      </div>
-    </aside>
+              <button
+                type="button"
+                className="mobile-only"
+                aria-label="Settings"
+                title="Settings"
+                onClick={settings}
+              >
+                <Gear size={20} />
+              </button>
+            </header>
+            <button
+              className="new-topic desktop-only"
+              type="button"
+              onClick={() => {
+                if (!selection.selected) return newMessage.current?.focus()
+                focusNew.current = true
+                closeChat()
+              }}
+            >
+              <SquarePen size={18} /> New conversation
+            </button>
+            <nav className="tabs" aria-label="Conversations">
+              {(Object.keys(states) as View[]).map((state) => (
+                <button
+                  key={state}
+                  type="button"
+                  aria-pressed={view === state}
+                  onClick={() => {
+                    setView(state)
+                    if (!window.matchMedia('(min-width: 880px)').matches) closeChat()
+                  }}
+                >
+                  {states[state]}
+                  {state !== 'done' && list.value?.some((chat) => chat.state === state) && (
+                    <span className="count">
+                      {list.value?.filter((chat) => chat.state === state).length ?? 0}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </nav>
+            <div className="scroll" key={view}>
+              {!chats && list.error === undefined && <Loading label="Loading conversations..." />}
+              {list.error !== undefined && (
+                <p className="empty" role="alert">
+                  {errorText(list.error)}
+                </p>
+              )}
+              {chats?.map((chat) => (
+                <Row key={chat.id} chat={chat} {...selection} />
+              ))}
+              {chats?.length === 0 && (
+                <p className="empty" aria-live="polite">
+                  {empty[view]}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+        <footer className="desktop-only">
+          <button type="button" onClick={settings}>
+            <Gear size={20} /> Settings
+          </button>
+          {themeSwitch}
+        </footer>
+      </aside>
+      <section className="welcome" hidden={!!selection.selected}>
+        <div className="desktop-only">
+          <span className="mark" aria-hidden="true" />
+          <h1>{searching ? 'Search conversations' : 'Message Hermes'}</h1>
+          {searching && <p>Select a result to read the message in context.</p>}
+        </div>
+        <div hidden={searching}>
+          <Composer
+            newMessage={newMessage}
+            device={device}
+            onSending={(messageId) => {
+              if (navigator.onLine && !document.hidden && opensNewConversations())
+                openAfterSend(messageId)
+            }}
+            onSent={() => {
+              setView('inbox')
+              if (!navigator.onLine || !opensNewConversations()) closeChat()
+            }}
+          />
+        </div>
+      </section>
+    </div>
   )
 }

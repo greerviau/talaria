@@ -31,7 +31,10 @@ export async function signIn(page: Page, server: RunningServer) {
 export async function login(page: Page) {
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByLabel('New conversation')).toBeVisible()
+  const destination = new URL(page.url()).pathname.startsWith('/chat/')
+    ? page.getByRole('region', { name: 'Conversation', exact: true })
+    : page.getByLabel('New conversation')
+  await expect(destination).toBeVisible()
 }
 
 export async function capture(page: Page, text: string) {

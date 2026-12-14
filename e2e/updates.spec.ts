@@ -233,11 +233,12 @@ test('keep reply and new conversation drafts separate and clear both on sign out
   await button(page, 'Sign out').click()
   await confirmation.getByRole('button', { name: 'Sign out' }).click()
   await login(page)
-  await expect(input).toBeEditable()
   await expect(reply).toBeEditable()
-  await expect(input).toHaveValue('')
   await expect(reply).toHaveValue('')
   await expect(button(page, 'Remove report.txt')).toHaveCount(0)
+  await button(page, 'New conversation').click()
+  await expect(input).toBeEditable()
+  await expect(input).toHaveValue('')
 })
 
 test('a lost install response resumes from status without resubmitting credentials', async ({

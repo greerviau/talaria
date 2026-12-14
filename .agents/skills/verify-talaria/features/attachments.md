@@ -1,0 +1,19 @@
+# Attachments
+
+## Sub-features
+
+File selection, image preview, removal and downloads.
+
+## How to reach it
+
+Open Add attachments in a new conversation or a reply. Choose Photo library or Choose files. Open a thumbnail to zoom.
+Use the filename to download the original.
+
+## Driving it
+
+Run npm run browser -- e2e/modern.spec.ts e2e/images.spec.ts e2e/updates.spec.ts.
+Check that restored files reach the server once and previews do not download files.
+
+## Gotchas
+
+Playwright checks the file input. Verify the system picker separately on Android.

@@ -3,6 +3,7 @@ import './tokens.css'
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { applyTheme } from './theme.ts'
 
 function failed() {
   window.dispatchEvent(new Event('install-failed'))
@@ -36,6 +37,22 @@ function Root() {
   return <App />
 }
 
+applyTheme(localStorage.getItem('talaria.theme'))
+
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')
+
+// Keep the installed app's surface behind the keyboard while Android slides it into view.
+const keyboard = (navigator as Navigator & { virtualKeyboard?: { overlaysContent: boolean } })
+  .virtualKeyboard
+if (keyboard && matchMedia('(display-mode: standalone) and (any-pointer: coarse)').matches) {
+  keyboard.overlaysContent = true
+  document.documentElement.style.setProperty('--keyboard-height', 'env(keyboard-inset-height, 0px)')
+  // Keep focused inputs visible as dialogs and conversations shrink.
+  new ResizeObserver(() => {
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement) field.scrollIntoView({ block: 'nearest' })
+  }).observe(root)
+}
+
 createRoot(root).render(<Root />)

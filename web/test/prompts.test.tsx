@@ -14,14 +14,14 @@ function render(kind: Pending['kind'], options: string[]) {
 test('approval renders the command literally and gates persistent permissions behind More', () => {
   const result = render('approval', ['once', 'deny', 'always'])
   expect(result).toContain('<pre>line one\n&lt;line two&gt;</pre>')
-  expect(result).toContain('>Approve<')
+  expect(result).toContain('>Approve once<')
   expect(result).toContain('>Deny<')
   expect(result).toContain('More approval options')
   expect(result).not.toContain('Always approve')
 })
 test('approvals never add choices', () => {
   const result = render('approval', ['deny'])
-  expect(result).not.toContain('>Approve<')
+  expect(result).not.toContain('>Approve once<')
   expect(result).not.toContain('More approval options')
 })
 test('clarify accepts arbitrary options and a typed answer', () => {

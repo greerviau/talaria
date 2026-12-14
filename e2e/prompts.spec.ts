@@ -31,7 +31,7 @@ test('a prompt can only be answered once across two open devices', async ({
     await page.getByRole('button', { name: 'More' }).click()
     await expect(page.getByText('Approve for session')).toBeVisible()
     await expect(page.getByText('Always approve')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Approve', exact: true }).click()
+    await page.getByRole('button', { name: 'Approve once', exact: true }).click()
     await expect(other.locator('.prompt')).toHaveCount(0)
     expect(core.detail(chatId)?.state).toBe('working')
     const answers = () =>
@@ -106,7 +106,7 @@ test('a pending denial identifies the choice and prevents a second answer', asyn
     'data-submitting',
     'true',
   )
-  await expect(prompt.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled()
+  await expect(prompt.getByRole('button', { name: 'Approve once', exact: true })).toBeDisabled()
   await expect(prompt.getByRole('button', { name: 'More approval options' })).toBeDisabled()
   await expect(prompt.locator('[aria-live]')).toHaveText('Denying...')
   await captureScreen(page, 'denying')

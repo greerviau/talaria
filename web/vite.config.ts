@@ -37,7 +37,8 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), serviceWorker()],
-  build: { outDir: '../dist/web', emptyOutDir: true },
+  // Preserve light-dark() so the selected theme can override the system preference.
+  build: { outDir: '../dist/web', emptyOutDir: true, cssTarget: 'esnext' },
   server: {
     fs: { allow: ['..'] },
     proxy: { '/api': { target: 'http://127.0.0.1:7720', ws: true } },
