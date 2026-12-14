@@ -122,7 +122,6 @@ class TalariaAdapter(PromptMixin, BasePlatformAdapter):
             user_id="owner",
             message_id=command["id"],
             text="/stop" if command["type"] == "stop" else command["text"],
-            metadata={"talaria_stop": command["type"] == "stop"},
             reply_to_message_id=quote.get("messageId"),
             reply_to_text=quote.get("text"),
             reply_to_is_own_message=bool(quote),
@@ -133,7 +132,7 @@ class TalariaAdapter(PromptMixin, BasePlatformAdapter):
 
     async def on_processing_start(self, event):
         # An idle gateway processes the stop command as a turn of its own.
-        if (event.metadata or {}).get("talaria_stop"):
+        if event.get_command() == "stop":
             return
         await self.link.emit(
             "start", chatId=event.source.thread_id or event.source.chat_id

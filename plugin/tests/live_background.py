@@ -64,6 +64,20 @@ class BackgroundTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await worker)["choice"], "once")
         link.queue.assert_called_once_with("expire", chatId="chat", requestId=request)
 
+    async def test_inbound_message_passes_native_admission(self):
+        from gateway.session_envelope import snapshot_native
+
+        self.adapter.handle_message = AsyncMock()
+        await self.adapter._dispatch(
+            {"type": "inbound", "id": "one", "chatId": "chat", "text": "Hello"}
+        )
+        event = self.adapter.handle_message.await_args.args[0]
+        runner = Mock()
+        runner.config.multiplex_profiles = False
+        runner._adapter_for_source.return_value = self.adapter
+        runner._is_user_authorized_for_source.return_value = True
+        self.assertEqual(snapshot_native(runner, event)["text"], "Hello")
+
     async def test_idle_stop_does_not_start_a_new_turn(self):
         finished = asyncio.Event()
 
