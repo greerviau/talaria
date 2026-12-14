@@ -50,6 +50,12 @@ Talaria waits for you to retry if the gateway has active work or a prompt needs 
 
 Publishing a release never installs it automatically. The updater leaves Node, Hermes itself, the operating system and Tailscale unchanged.
 
+## Refresh the Android navigation bar color
+
+Chrome updates the installed Android app separately from the web page. If the gesture bar stays green after a Talaria update, open Talaria online and reload it. Keep the phone plugged in and connected to Wi-Fi.
+
+Close Talaria and force stop it in Android Settings. In Chrome, open `about://webapks` and select Update for Talaria. Open Talaria once, then close and force stop it again. Check for Successful under Update Status before reopening it. See [Chrome's manifest update instructions](https://web.dev/articles/manifest-updates).
+
 ## Recover an interrupted update
 
 With a release key, the installer enables `talaria-update.path`. It starts a separate user service when a confirmed request appears. The worker stays outside the app directory. A manual installation refreshes the worker and its Hermes executable path.

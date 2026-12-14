@@ -131,6 +131,9 @@ class TalariaAdapter(PromptMixin, BasePlatformAdapter):
         await self.handle_message(event)
 
     async def on_processing_start(self, event):
+        # An idle gateway processes the stop command as a turn of its own.
+        if event.get_command() == "stop":
+            return
         await self.link.emit(
             "start", chatId=event.source.thread_id or event.source.chat_id
         )

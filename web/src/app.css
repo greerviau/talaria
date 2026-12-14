@@ -167,6 +167,43 @@ main {
 .row.selected {
   background: var(--selection);
 }
+.inbox-item {
+  position: relative;
+}
+.inbox-item:has(.move-chat) .row {
+  padding-bottom: 4px;
+}
+.move-chat,
+.move-notice button {
+  padding: 0 8px;
+  min-height: 44px;
+  color: var(--action);
+  font-size: 14px;
+  gap: 4px;
+}
+.move-chat {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
+.move-chat:enabled:hover {
+  background: var(--selection);
+}
+.move-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 16px;
+  padding: 0 8px 0 16px;
+  gap: 8px;
+  border-radius: 12px;
+  background: var(--bubble);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.move-notice button {
+  flex: none;
+}
 .glyph {
   position: absolute;
   top: 16px;
@@ -406,13 +443,16 @@ mark {
   background: var(--bubble);
 }
 .copy-response {
-  gap: 4px;
+  min-height: 44px;
   color: var(--metadata);
   font-size: var(--metadata-size);
 }
 .copy-response button {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.agent + .agent {
+  margin-top: 8px;
 }
 .report {
   border: 1px solid var(--rule);
@@ -573,6 +613,9 @@ mark {
 }
 .chat p {
   margin-bottom: 12px;
+}
+.agent p:where(:last-child) {
+  margin-bottom: 0;
 }
 .chat h1,
 .chat h2 {
@@ -773,7 +816,8 @@ label.preference {
   .desktop-only {
     display: none;
   }
-  .row + .row::before {
+  .row + .row::before,
+  .inbox-item + .inbox-item::before {
     content: "";
     position: absolute;
     top: 0;
@@ -854,7 +898,7 @@ label.preference {
     color: var(--action);
     font-weight: 650;
   }
-  .mailbox .scroll:not(.results) .row:is(.reply, .scheduled, .done, .working) .reason {
+  .mailbox .scroll:not(.results) .row.working .reason {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
@@ -918,7 +962,8 @@ label.preference {
   .row {
     padding-left: 52px;
   }
-  .row + .row::before {
+  .row + .row::before,
+  .inbox-item + .inbox-item::before {
     left: 52px;
   }
   .glyph {
@@ -941,6 +986,11 @@ label.preference {
   th {
     padding: 4px;
   }
+}
+.inbox-item:where(:has(.move-chat)) .reason {
+  min-height: 44px;
+  margin-top: 0;
+  padding-right: 84px;
 }
 .prompt {
   border: 1px solid var(--rule);
@@ -1160,7 +1210,7 @@ dialog section:not(.updates) > p {
 }
 .latest {
   position: absolute;
-  bottom: 4px;
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   border-radius: 50%;
@@ -1169,23 +1219,13 @@ dialog section:not(.updates) > p {
 .latest svg {
   width: 40px;
   height: 40px;
-  padding: 8px;
-  background: var(--bubble);
-  border: 1px solid var(--rule);
+  padding: 11px;
+  background: color-mix(in srgb, var(--bubble) 83%, transparent);
   border-radius: 50%;
-  box-shadow: 0 2px 8px light-dark(#0815141a, #0005);
+  box-shadow: 0 1px 4px light-dark(#0815141a, #0003);
 }
 .chat:has(+ .latest) {
-  scroll-padding-bottom: 80px;
-}
-.chat:has(+ .latest):where(:not(:has(:focus-visible))) {
-  /* The mask alone leaves hidden links and prompt buttons tappable. */
-  --clearance: min(60px, 30%);
-  clip-path: inset(0 0 var(--clearance));
-  mask-image: linear-gradient(
-    black calc(100% - var(--clearance) - 20px),
-    transparent calc(100% - var(--clearance))
-  );
+  scroll-padding-bottom: 56px;
 }
 .day {
   text-align: center;

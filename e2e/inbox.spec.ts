@@ -85,11 +85,13 @@ test('a long conversation scrolls inside the transcript without scrolling the pa
   await expect(messages).toBeFocused()
   await messages.press('Home')
   await expect(latest).toBeVisible()
-  const hiddenContentReceivesTaps = await messages.evaluate((el) => {
+  await expect(latest.locator('.lucide-chevron-down')).toBeVisible()
+  await expect(messages).toHaveCSS('mask-image', 'none')
+  const visibleContentReceivesTaps = await messages.evaluate((el) => {
     const { right, bottom } = el.getBoundingClientRect()
     return el.contains(document.elementFromPoint(right - 48, bottom - 24))
   })
-  expect(hiddenContentReceivesTaps).toBe(false)
+  expect(visibleContentReceivesTaps).toBe(true)
   await captureScreen(page, 'jump-to-latest')
   await latest.click()
   await expect(latest).toBeHidden()
@@ -205,4 +207,109 @@ test('Return inserts a newline on a touch phone until Send is tapped', async ({
   } finally {
     await phone.close()
   }
+})
+
+test('Hermes replies share a header until the next owner message', async ({ page, server }) => {
+  await page.setViewportSize({ width: 409, height: 909 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Set bedroom to cozy' })
+  const reply = (text: string) =>
+    core.receive('hermes', {
+      id: randomUUID(),
+      type: 'message',
+      chatId,
+      messageId: randomUUID(),
+      text,
+    })
+  reply('I found the bedroom scene.')
+  reply('Only the lamp supports warm white.')
+  reply('All three lights are at 30%.')
+  core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
+  core.send({ id: randomUUID(), text: 'Can I use that again tomorrow?', chatId })
+  reply('Yes. Run the Cozy scene in Home Assistant.')
+  core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
+  await signIn(page, server)
+  await page.locator('.row').click()
+  await expect(page.locator('.agent .by')).toHaveCount(2)
+  await expect(page.locator('.agent').last().locator('.by')).toContainText('Hermes')
+  await expect(page.locator('.agent .copy-response time')).toHaveCount(4)
+  const copies = page.getByRole('button', { name: 'Copy response' })
+  await expect(copies).toHaveCount(4)
+  await captureScreen(page, 'grouped')
+  await copies.nth(1).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('Only the lamp supports warm white.')
+})
+
+test('inbox Done and Undo leave the draft and route alone', async ({ page, server }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const { core } = server
+  const chatId = core.receive('hermes', {
+    id: randomUUID(),
+    type: 'message',
+    messageId: randomUUID(),
+    text: 'Nightly backup',
+  })
+  await signIn(page, server)
+  const draft = page.getByLabel('New conversation')
+  await draft.fill('Next task')
+  const done = page.getByRole('button', { name: 'Mark done: Nightly backup' })
+  await expect(done).toBeVisible()
+  await done.click()
+  await expect(page.locator('.row')).toHaveCount(0)
+  expect(core.detail(chatId)?.state).toBe('done')
+  await expect(draft).toHaveValue('Next task')
+  await expect(page).toHaveURL(`http://127.0.0.1:${server.port}/`)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(done).toBeVisible()
+  expect(core.detail(chatId)).toMatchObject({ state: 'inbox', unread: true })
+  await done.click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Reopen: Nightly backup' }).click()
+  await expect.poll(() => core.detail(chatId)?.state).toBe('inbox')
+})
+
+test('inbox Done confirms before stopping a pending request', async ({ page, server }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Photo sync' })
+  const ask = () =>
+    core.receive('hermes', {
+      type: 'prompt',
+      kind: 'clarify',
+      chatId,
+      text: 'Which photos?',
+      options: ['JPEG', 'All'],
+      id: randomUUID(),
+      requestId: randomUUID(),
+    })
+  ask()
+  await signIn(page, server)
+  const done = page.getByRole('button', { name: 'Mark done: Photo sync' })
+  await expect(done).toBeVisible()
+  await done.click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(core.detail(chatId)?.prompts).toHaveLength(1)
+  await done.click()
+  const confirm = page.getByRole('button', { name: 'Stop and mark done' })
+  ask()
+  await confirm.click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  expect(core.detail(chatId)?.prompts).toHaveLength(2)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await done.click()
+  await confirm.click()
+  await expect(page.locator('.row')).toHaveCount(0)
+  expect(core.detail(chatId)?.prompts).toEqual([])
+  core.restart('hermes', randomUUID())
+  expect(core.detail(chatId)).toMatchObject({ state: 'done', active: false })
+  core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'stopped' })
+  expect(core.detail(chatId)).toMatchObject({ state: 'done', active: false, unread: false })
+  await page.getByRole('status').getByRole('button', { name: 'Reopen' }).click()
+  await expect(page.locator('.row.stopped')).toBeVisible()
 })
