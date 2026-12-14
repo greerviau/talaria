@@ -1,8 +1,18 @@
-import { ArchiveRestore, ArrowLeft, Check, Copy, Download, Ellipsis, FileText } from 'lucide-react'
+import {
+  ArchiveRestore,
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  Ellipsis,
+  FileText,
+  PanelLeft,
+} from 'lucide-react'
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ActionDialog } from './ActionDialog.tsx'
+import { ActionMenu } from './ActionMenu.tsx'
 import {
   api,
   type Conversation,
@@ -19,12 +29,22 @@ import { ImagePreview, isImage } from './ImagePreview.tsx'
 import { dayLabel, Time } from './Inbox.tsx'
 import { Loading } from './Loading.tsx'
 import { useResource } from './live.ts'
+import { MessageTable } from './MessageTable.tsx'
 import type { Queue } from './Outbox.tsx'
 import { Prompt } from './Prompt.tsx'
 
 const plugins = [remarkGfm]
 function CodeBlock({ children }: { children?: React.ReactNode }) {
   const code = useRef<HTMLPreElement>(null)
+  return (
+    <div className="code-block">
+      <pre ref={code}>{children}</pre>
+      <CopyButton label="Copy code" text={() => code.current?.textContent ?? ''} />
+    </div>
+  )
+}
+
+function CopyButton({ label, text }: { label: string; text: () => string }) {
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
     if (!feedback) return
@@ -32,15 +52,14 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [feedback])
   return (
-    <div className="code-block">
-      <pre ref={code}>{children}</pre>
+    <>
       <button
         type="button"
-        aria-label="Copy code"
-        title="Copy code"
+        aria-label={label}
+        title={label}
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(code.current?.textContent ?? '')
+            await navigator.clipboard.writeText(text())
             setFeedback('Copied')
           } catch {
             setFeedback('Copy failed')
@@ -50,17 +69,13 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
         {feedback === 'Copied' ? <Check size={18} /> : <Copy size={18} />}
       </button>
       <span aria-live="polite">{feedback}</span>
-    </div>
+    </>
   )
 }
 
 const components = {
   pre: CodeBlock,
-  table: ({ children }: { children?: React.ReactNode }) => (
-    <section className="table-wrap" aria-label="Message table">
-      <table>{children}</table>
-    </section>
-  ),
+  table: MessageTable,
   // Inline images in untrusted Markdown must never make requests on their own.
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
   a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
@@ -249,6 +264,11 @@ function Transcript({
                         <MarkdownText text={message.text} />
                       </div>
                       <Files files={message.files} />
+                      {agent && !streaming && message.text && (
+                        <div className="flex copy-response">
+                          <CopyButton label="Copy response" text={() => message.text} />
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -358,25 +378,8 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
     if (back.current?.offsetWidth) back.current.focus()
     else heading.current?.focus()
   }, [])
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [menu, setMenu] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const [dialog, setDialog] = useState<'rename' | 'delete'>()
-  const firstAction = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!menu) return
-    firstAction.current?.focus()
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !trigger.current?.parentElement?.contains(event.target))
-        setMenu(false)
-    }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [menu])
-  function request(action: 'rename' | 'delete') {
-    trigger.current?.focus()
-    setMenu(false)
-    setDialog(action)
-  }
   const follow = useRef(true)
   useEffect(() => {
     if (!visible || !chat?.unread) return
@@ -427,6 +430,15 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
         }}
       />
       <header className="heading">
+        <button
+          className="desktop-only sidebar-toggle"
+          type="button"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <PanelLeft size={20} />
+        </button>
         <button type="button" ref={back} className="back" aria-label="Back" onClick={close}>
           <ArrowLeft size={22} />
         </button>
@@ -453,85 +465,22 @@ export function Chat({ queue, summary, device, id, messageId, close, visible }: 
             ) : (
               <>
                 <Check size={18} />
-                <span className="long-action">Mark done</span>
-                <span className="short-action">Done</span>
+                <span>Done</span>
               </>
             )}
           </button>
         )}
         {(chat || loading) && (
-          <fieldset
-            disabled={loading}
-            className="actions"
-            aria-label="Conversation controls"
-            onBlur={(event) => {
-              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
-                setMenu(false)
-            }}
-            onKeyDown={(event) => {
-              if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-                event.preventDefault()
-                const items =
-                  event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=menuitem]')
-                if (event.key === 'Home') return items[0]?.focus()
-                if (event.key === 'End') return items[items.length - 1]?.focus()
-                const index = Array.from(items).indexOf(document.activeElement as HTMLButtonElement)
-                items[
-                  (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
-                ]?.focus()
-              }
-              if (event.key === 'Escape') {
-                setMenu(false)
-                trigger.current?.focus()
-              }
-            }}
-          >
-            <button
-              type="button"
-              ref={trigger}
-              aria-label="Conversation actions"
-              title="Conversation actions"
-              aria-expanded={menu}
-              aria-haspopup="menu"
-              onClick={() => setMenu(!menu)}
-            >
-              <Ellipsis />
-            </button>
-            {menu && chat && (
-              <div className="menu" role="menu" aria-label="Conversation actions">
-                <button
-                  ref={firstAction}
-                  role="menuitem"
-                  tabIndex={-1}
-                  type="button"
-                  onClick={() => request('rename')}
-                >
-                  Rename
-                </button>
-                <button
-                  role="menuitem"
-                  tabIndex={-1}
-                  type="button"
-                  onClick={() => {
-                    trigger.current?.focus()
-                    setMenu(false)
-                    photo.current?.click()
-                  }}
-                >
-                  Change {chat.agentName} photo
-                </button>
-                <button
-                  role="menuitem"
-                  tabIndex={-1}
-                  type="button"
-                  className="delete"
-                  onClick={() => request('delete')}
-                >
-                  Delete
-                </button>
-              </div>
-            )}
-          </fieldset>
+          <ActionMenu
+            label="Conversation actions"
+            icon={<Ellipsis size={20} />}
+            disabled={!chat}
+            actions={[
+              { label: 'Rename', run: () => setDialog('rename') },
+              { label: `Change ${chat?.agentName} photo`, run: () => photo.current?.click() },
+              { label: 'Delete', destructive: true, run: () => setDialog('delete') },
+            ]}
+          />
         )}
       </header>
       <div className="sr-only" aria-live="polite">

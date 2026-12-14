@@ -1,15 +1,16 @@
 /* Tokens from design/README.md. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fffefa, #121c1c);
-  --panel: light-dark(#f4f5ef, #192626);
-  --ink: light-dark(#182b29, #eff5ed);
-  --metadata: light-dark(#576863, #acbfb9);
-  --rule: light-dark(#182b2921, #eff5ed21);
+  --paper: light-dark(#ffffff, #171b1e);
+  --bubble: light-dark(#eff1f2, #262c30);
+  --panel: light-dark(#f7f8f8, #111517);
+  --ink: light-dark(#1c2428, #edf1f3);
+  --metadata: light-dark(#59656e, #a6b2ba);
+  --rule: light-dark(#1c242821, #edf1f321);
   --action: light-dark(#006c60, #77debf);
-  --on-action: light-dark(#fffefa, #102520);
-  --selection: light-dark(#def3ea, #1e4039);
-  --edge: light-dark(#667b75, #849d95);
+  --on-action: light-dark(#ffffff, #102520);
+  --selection: light-dark(#e0f1ec, #1c3934);
+  --edge: light-dark(#828b91, #76838b);
   --approval: light-dark(#915100, #ffca7e);
   --question: light-dark(#36568a, #abc9ff);
   --failure: light-dark(#aa3827, #ffab95);
@@ -39,6 +40,7 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {

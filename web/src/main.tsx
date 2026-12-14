@@ -36,6 +36,9 @@ function Root() {
   return <App />
 }
 
+const theme = localStorage.getItem('talaria.theme')
+if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme
+
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')
 createRoot(root).render(<Root />)

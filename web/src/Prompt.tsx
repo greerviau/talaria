@@ -80,7 +80,7 @@ export function Prompt({
           </div>
           <pre>{prompt.text}</pre>
           <div className="choice">
-            {choice('once', 'Approve', 'Approving...')}
+            {choice('once', 'Approve once', 'Approving...')}
             {choice('deny', 'Deny', 'Denying...')}
           </div>
           {(options.includes('session') || options.includes('always')) && (

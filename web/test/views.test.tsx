@@ -1,8 +1,12 @@
 import { renderToStaticMarkup as html } from 'react-dom/server'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { expect, test } from 'vitest'
 import type { Conversation } from '../src/api.ts'
 import { Files } from '../src/Chat.tsx'
 import { Highlight, Row } from '../src/Inbox.tsx'
+
+import { MessageTable } from '../src/MessageTable.tsx'
 
 const chat: Conversation = {
   id: 'a',
@@ -60,4 +64,24 @@ test('highlight follows whole words even when the index folds accents', () => {
   expect(html(<Highlight text={'cafeteria and caf\u00e9'} query="CAFE" />)).toBe(
     'cafeteria and <mark>caf\u00e9</mark>',
   )
+})
+
+test.each([
+  ['Files', '+9 MB'],
+  ['Photos', '+9 GB'],
+  ['Files', '-9 GB'],
+  ['Files', '**9 GB**'],
+  ['Files', 'Unknown'],
+])('unrelated or ambiguous changes keep the full table (%s, %s)', (label, value) => {
+  const data = `| Source | Change |
+|---|---|
+| Photos | +72 GB |
+| ${label} | ${value} |`
+  const result = html(
+    <Markdown remarkPlugins={[remarkGfm]} components={{ table: MessageTable }}>
+      {data}
+    </Markdown>,
+  )
+  expect(result).toContain('<table>')
+  expect(result).not.toContain('Show growth chart')
 })

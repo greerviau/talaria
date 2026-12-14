@@ -1,4 +1,4 @@
-import { SquarePen } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Login, Settings } from './Account.tsx'
 import { type Conversation, errorText, restore, type Session } from './api.ts'
@@ -22,7 +22,32 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
   const [{ id, messageId, searching }, setRoute] = useState(route)
   const queue = useOutbox(session.id)
   const [selection, setSelection] = useState<Conversation>()
-  const newMessage = useRef<HTMLTextAreaElement>(null)
+  const [theme, setTheme] = useState(() => localStorage.getItem('talaria.theme'))
+  const [systemDark, setSystemDark] = useState(
+    () => matchMedia('(prefers-color-scheme: dark)').matches,
+  )
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    const change = () => setSystemDark(media.matches)
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [])
+  const dark = theme ? theme === 'dark' : systemDark
+  const nextTheme = dark ? 'light' : 'dark'
+  const themeSwitch = (
+    <button
+      type="button"
+      aria-label={`Use ${nextTheme} theme`}
+      title={`Use ${nextTheme} theme`}
+      onClick={() => {
+        localStorage.setItem('talaria.theme', nextTheme)
+        document.documentElement.style.colorScheme = nextTheme
+        setTheme(nextTheme)
+      }}
+    >
+      {dark ? <Sun size={20} /> : <Moon size={20} />}
+    </button>
+  )
   const [settings, setSettings] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
   const pendingOpen = useRef<string | null>(null)
@@ -94,7 +119,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       <Outbox queue={queue} chatId={id} />
       <main className={id ? 'opened' : ''} onInputCapture={cancelOpen}>
         <Inbox
-          newMessage={newMessage}
+          themeSwitch={themeSwitch}
           device={session.id}
           selected={id}
           selectedMessage={messageId}
@@ -110,7 +135,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
             setSettings(true)
           }}
         />
-        {id ? (
+        {id && (
           <Chat
             device={session.id}
             key={id}
@@ -121,26 +146,14 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
             close={closeChat}
             visible={visible && !settings}
           />
-        ) : (
-          <section className="detail welcome">
-            <span className="mark" aria-hidden="true" />
-            <h1>{searching ? 'Search conversations' : 'Your conversations'}</h1>
-            <p>
-              {searching
-                ? 'Select a result to read the message in context.'
-                : 'Choose a conversation from the list or start a new one.'}
-            </p>
-            {!searching && (
-              <button type="button" className="outline" onClick={() => newMessage.current?.focus()}>
-                <SquarePen size={18} />
-                New conversation
-              </button>
-            )}
-          </section>
         )}
         {settings && (
           <Settings session={session} close={() => setSettings(false)}>
             {children}
+            <div className="mobile-only preference flex">
+              <span>Use {nextTheme} theme</span>
+              {themeSwitch}
+            </div>
           </Settings>
         )}
       </main>
