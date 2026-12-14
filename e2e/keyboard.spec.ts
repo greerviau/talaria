@@ -5,6 +5,20 @@ import { signIn, test } from './fixture.ts'
 const phone = { width: 390, height: 844 }
 test.use({ hasTouch: true, isMobile: true, viewport: phone, colorScheme: 'dark' })
 
+test('the installed window behind the keyboard matches the dark page', async ({ page, server }) => {
+  await signIn(page, server)
+  const session = await page.context().newCDPSession(page)
+  const { manifest } = await session.send('Page.getAppManifest')
+  const background = await page.evaluate((color) => {
+    const style = document.createElement('div').style
+    style.backgroundColor = color ?? ''
+    return style.backgroundColor
+  }, manifest.backgroundColor)
+  expect(background).toBe(
+    await page.locator('html').evaluate((el) => getComputedStyle(el).backgroundColor),
+  )
+})
+
 async function standalone(page: Page) {
   await page.addInitScript(() => {
     const query = window.matchMedia.bind(window)
