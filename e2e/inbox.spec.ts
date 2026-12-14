@@ -266,7 +266,7 @@ test('inbox Done and Undo leave the draft and route alone', async ({ page, serve
   await expect(page).toHaveURL(`http://127.0.0.1:${server.port}/`)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(done).toBeVisible()
-  expect(core.detail(chatId)?.state).toBe('inbox')
+  expect(core.detail(chatId)).toMatchObject({ state: 'inbox', unread: true })
   await done.click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Reopen: Nightly backup' }).click()
@@ -277,17 +277,13 @@ test('inbox Done confirms before stopping a pending request', async ({ page, ser
   await page.setViewportSize({ width: 320, height: 740 })
   const { core } = server
   const { chatId } = core.send({ id: randomUUID(), text: 'Photo sync' })
-  const prompt = {
-    type: 'prompt',
-    kind: 'clarify',
-    chatId,
-    text: 'Which photos?',
-    options: ['JPEG', 'All'],
-  } as const
   const ask = () =>
     core.receive('hermes', {
-      ...prompt,
-      options: [...prompt.options],
+      type: 'prompt',
+      kind: 'clarify',
+      chatId,
+      text: 'Which photos?',
+      options: ['JPEG', 'All'],
       id: randomUUID(),
       requestId: randomUUID(),
     })
@@ -310,6 +306,8 @@ test('inbox Done confirms before stopping a pending request', async ({ page, ser
   await confirm.click()
   await expect(page.locator('.row')).toHaveCount(0)
   expect(core.detail(chatId)?.prompts).toEqual([])
+  core.restart('hermes', randomUUID())
+  expect(core.detail(chatId)).toMatchObject({ state: 'done', active: false })
   core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'stopped' })
   expect(core.detail(chatId)).toMatchObject({ state: 'done', active: false, unread: false })
   await page.getByRole('status').getByRole('button', { name: 'Reopen' }).click()

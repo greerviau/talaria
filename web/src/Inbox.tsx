@@ -219,7 +219,11 @@ export function Inbox({
     setBusy(true)
     setFailure('')
     try {
-      await post(`${chatPath(chat.id)}/${action}`, { lastActivity: chat.lastActivity })
+      const path = undo && action === 'reopen' && chat.unread ? 'reopen-unread' : action
+      await post(
+        `${chatPath(chat.id)}/${path}`,
+        action === 'stop-and-done' ? { lastActivity: chat.lastActivity } : {},
+      )
       setMoved(undo ? undefined : { chat, action })
     } catch (error) {
       if (action === 'stop-and-done') throw error

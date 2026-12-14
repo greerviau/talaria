@@ -356,6 +356,8 @@ function Transcript({
             if (box) {
               box.scrollTop = box.scrollHeight
               box.focus({ preventScroll: true })
+              // Replace any remaining keyboard scroll animation with a zero-distance one.
+              box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
             }
           }}
         >

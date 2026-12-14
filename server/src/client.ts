@@ -19,7 +19,7 @@ const answer = z.strictObject({
 })
 const rename = z.strictObject({ title: sendInput.shape.text })
 const stopAndDone = z.strictObject({ lastActivity: z.int() })
-const action = z.enum(['read', 'stop', 'done', 'reopen', 'rename', 'delete'])
+const action = z.enum(['read', 'stop', 'done', 'reopen', 'reopen-unread', 'rename', 'delete'])
 const image = /^image\/(?:jpeg|png|gif|webp|avif)$/
 
 async function json<T>(c: Context, schema: z.ZodType<T>): Promise<T> {

@@ -46,7 +46,7 @@ export interface Hit {
 }
 
 type Change = (chatId: string, inbox: boolean) => void
-type Action = 'read' | 'stop' | 'done' | 'reopen' | 'rename' | 'delete'
+type Action = 'read' | 'stop' | 'done' | 'reopen' | 'reopen-unread' | 'rename' | 'delete'
 type Input = { id: string; chatId?: string; text: string; files?: File[] }
 
 function summary(row: Record<string, unknown>): Conversation {
@@ -413,6 +413,7 @@ export class Core {
         fail(409, 'Conversation changed. Check the inbox and try again.')
       this.expireAll(chatId)
       this.enqueue(chatId, { type: 'stop' })
+      this.run('UPDATE conversations SET active=0 WHERE id=?', chatId)
       this.state(chatId, 'done', 'stopped')
     })
   }
@@ -448,14 +449,17 @@ export class Core {
             this.state(chatId, 'done', chat.reason as Conversation['reason'])
             break
           case 'reopen':
+          case 'reopen-unread':
             if (chat.state !== 'done') fail(409, 'Conversation is not done')
             this.state(chatId, 'inbox', chat.reason as Conversation['reason'])
+            if (action === 'reopen-unread')
+              this.run('UPDATE conversations SET unread=1 WHERE id=?', chatId)
             break
           default:
             fail(400, 'Unknown action')
         }
       },
-      action === 'reopen',
+      action === 'reopen' || action === 'reopen-unread',
     )
   }
 
