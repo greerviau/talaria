@@ -1,4 +1,5 @@
 import {
+  ArchiveRestore,
   ArrowLeft,
   Check,
   CircleAlert,
@@ -14,13 +15,15 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { opensNewConversations, Wordmark } from './Account.tsx'
-import { type Conversation, errorText, type Hit } from './api.ts'
+import { ActionDialog } from './ActionDialog.tsx'
+import { type Conversation, chatPath, errorText, type Hit, post, refresh } from './api.ts'
 import { Composer } from './Composer.tsx'
 import { Loading } from './Loading.tsx'
 import { useResource } from './live.ts'
 
 const states = { inbox: 'Inbox', working: 'Working', done: 'Done' }
 type View = keyof typeof states
+type Move = 'done' | 'stop-and-done' | 'reopen'
 const empty = {
   inbox: 'No conversations need you. Start a new conversation.',
   working: 'Nothing running. Send a message to start a conversation.',
@@ -203,6 +206,35 @@ export function Inbox({
     }
   }, [selection.selected, searching, search])
   const [view, setView] = useState<View>('inbox')
+  const [confirm, setConfirm] = useState<Conversation>()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const [moved, setMoved] = useState<{ chat: Conversation; action: Move }>()
+  useEffect(() => {
+    if (!moved) return
+    const timer = window.setTimeout(() => setMoved(undefined), 6000)
+    return () => window.clearTimeout(timer)
+  }, [moved])
+  async function move(chat: Conversation, action: Move, undo = false) {
+    setBusy(true)
+    setFailure('')
+    try {
+      await post(`${chatPath(chat.id)}/${action}`, { lastActivity: chat.lastActivity })
+      setMoved(undo ? undefined : { chat, action })
+    } catch (error) {
+      if (action === 'stop-and-done') throw error
+      setFailure(errorText(error))
+    } finally {
+      setBusy(false)
+      refresh()
+    }
+  }
+  function toggle(chat: Conversation) {
+    if (chat.state === 'done') return move(chat, 'reopen')
+    if (chat.active || chat.reason === 'approval' || chat.reason === 'clarify')
+      return setConfirm(chat)
+    return move(chat, 'done')
+  }
   const [query, setQuery] = useState('')
   const [term, setTerm] = useState('')
   const field = useRef<HTMLInputElement>(null)
@@ -309,6 +341,8 @@ export function Inbox({
                   aria-pressed={view === state}
                   onClick={() => {
                     setView(state)
+                    setMoved(undefined)
+                    setFailure('')
                     if (!window.matchMedia('(min-width: 880px)').matches) closeChat()
                   }}
                 >
@@ -329,7 +363,28 @@ export function Inbox({
                 </p>
               )}
               {chats?.map((chat) => (
-                <Row key={chat.id} chat={chat} {...selection} />
+                <div className="inbox-item" key={chat.id}>
+                  <Row chat={chat} {...selection} />
+                  {chat.state !== 'working' && (
+                    <button
+                      type="button"
+                      className="move-chat"
+                      disabled={busy}
+                      aria-label={`${chat.state === 'done' ? 'Reopen' : 'Mark done'}: ${chat.title}`}
+                      onClick={() => toggle(chat)}
+                    >
+                      {chat.state === 'done' ? (
+                        <>
+                          <ArchiveRestore size={17} /> Reopen
+                        </>
+                      ) : (
+                        <>
+                          <Check size={17} /> Done
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
               ))}
               {chats?.length === 0 && (
                 <p className="empty" aria-live="polite">
@@ -337,7 +392,42 @@ export function Inbox({
                 </p>
               )}
             </div>
+            {failure && (
+              <div className="move-notice" role="alert">
+                {failure}
+                <button type="button" onClick={() => setFailure('')}>
+                  Dismiss
+                </button>
+              </div>
+            )}
+            {moved && !failure && (
+              <div className="move-notice" role="status">
+                {moved.action === 'reopen'
+                  ? 'Reopened'
+                  : moved.action === 'stop-and-done'
+                    ? 'Stop requested. Marked done.'
+                    : 'Marked done'}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    move(moved.chat, moved.action === 'reopen' ? 'done' : 'reopen', true)
+                  }
+                >
+                  {moved.action === 'stop-and-done' ? 'Reopen' : 'Undo'}
+                </button>
+              </div>
+            )}
           </>
+        )}
+        {confirm && (
+          <ActionDialog
+            title="Stop and mark done?"
+            description={`This stops Hermes in "${confirm.title}" and cancels any pending requests. Reopening the conversation won't restart them.`}
+            action="Stop and mark done"
+            cancel={() => setConfirm(undefined)}
+            submit={() => move(confirm, 'stop-and-done')}
+          />
         )}
         <footer className="desktop-only">
           <button type="button" onClick={settings}>

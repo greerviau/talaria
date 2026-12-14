@@ -181,7 +181,7 @@ export class Core {
 
   private chat(chatId: string) {
     return this.get(
-      'SELECT state,reason,active,unread,agent_id,notice_id FROM conversations WHERE id=?',
+      'SELECT state,reason,active,unread,agent_id,notice_id,last_activity FROM conversations WHERE id=?',
       chatId,
     )
   }
@@ -401,6 +401,22 @@ export class Core {
     })
   }
 
+  stopAndDone(chatId: string, lastActivity: number) {
+    this.write(chatId, () => {
+      const chat = this.chat(chatId)
+      if (!chat) fail(404, 'Unknown conversation')
+      if (
+        chat.state !== 'inbox' ||
+        chat.last_activity !== lastActivity ||
+        (!chat.active && !this.waiting(chatId))
+      )
+        fail(409, 'Conversation changed. Check the inbox and try again.')
+      this.expireAll(chatId)
+      this.enqueue(chatId, { type: 'stop' })
+      this.state(chatId, 'done', 'stopped')
+    })
+  }
+
   action(chatId: string, action: Action, title?: string) {
     const chat = this.chat(chatId)
     if (!chat) fail(404, 'Unknown conversation')
@@ -531,15 +547,20 @@ export class Core {
         this.run('UPDATE conversations SET active=1 WHERE id=?', chatId)
         this.resume(chatId)
         break
-      case 'complete':
+      case 'complete': {
+        const chat = this.chat(chatId)
         this.run('UPDATE conversations SET active=0 WHERE id=?', chatId)
         if (event.outcome !== 'success') this.expireAll(chatId)
+        // Acknowledging an inbox stop must not generate a new notification.
+        if (chat?.state === 'done' && chat.reason === 'stopped' && event.outcome !== 'failure')
+          break
         this.state(
           chatId,
           'inbox',
           this.waiting(chatId) ?? (event.outcome === 'success' ? 'reply' : event.outcome),
         )
         break
+      }
       case 'prompt':
         if (
           !this.run(

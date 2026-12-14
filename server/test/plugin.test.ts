@@ -538,3 +538,32 @@ test('cutover authenticates the gateway but holds its outbox until writes resume
   expect(messages).toEqual(['ready'])
   expect(server.core.started('hermes', 'first')).toBe(false)
 })
+
+test('stop and mark done sends a stop, keeps cancellation out of Inbox and surfaces failures', async () => {
+  const core = await start()
+  const gateway = await plugin()
+  for (const outcome of ['stopped', 'failure']) {
+    const { chatId } = core.send({ id: randomUUID(), text: 'Cleanup' })
+    await gateway.command('inbound')
+    await gateway.event({
+      type: 'prompt',
+      kind: 'approval',
+      chatId,
+      requestId: 'ask',
+      text: 'Proceed?',
+      options: ['once', 'deny'],
+    })
+    const activity = core.detail(chatId)?.lastActivity ?? 0
+    expect(() => core.stopAndDone(chatId, activity - 1)).toThrow('Conversation changed')
+    core.stopAndDone(chatId, activity)
+    expect(await gateway.command('stop')).toMatchObject({ chatId })
+    expect(() => core.answer(chatId, 'ask', 'once')).toThrow()
+    await gateway.event({ type: 'complete', chatId, outcome })
+    expect(core.detail(chatId)).toMatchObject({
+      state: outcome === 'failure' ? 'inbox' : 'done',
+      reason: outcome,
+      active: false,
+      unread: outcome === 'failure',
+    })
+  }
+})

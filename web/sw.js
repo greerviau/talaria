@@ -43,6 +43,19 @@ self.addEventListener('fetch', (event) => {
     request.mode === 'navigate' && (url.pathname === '/' || /^\/chat\/[^/]+$/.test(url.pathname))
   const path = app ? '/index.html' : url.pathname
   if (!assets.includes(path)) return
+  if (path === '/manifest.webmanifest') {
+    // Android can check install colors while an older shell still controls the page.
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(cacheName)
+        const response = await fetch(request, { cache: 'no-cache' }).catch(() => null)
+        if (!response?.ok) return (await cache.match(path)) ?? response ?? Response.error()
+        await cache.put(path, response.clone()).catch(() => {})
+        return response
+      })(),
+    )
+    return
+  }
   event.respondWith(
     caches.open(cacheName).then(async (cache) => (await cache.match(path)) ?? fetch(request)),
   )

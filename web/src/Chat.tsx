@@ -1,8 +1,8 @@
 import {
   ArchiveRestore,
-  ArrowDown,
   ArrowLeft,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Ellipsis,
@@ -207,6 +207,7 @@ function Transcript({
     resize.observe(content.current)
     return () => resize.disconnect()
   }, [messageId, follow])
+  let showAgent = true
   return (
     <div className="history">
       <section
@@ -230,6 +231,8 @@ function Transcript({
             const match = messageId === message.id
             const owner = message.author === 'owner'
             const agent = message.author === 'agent'
+            const byline = agent && showAgent
+            if (owner || agent) showAgent = owner
             const streaming = agent && chat.state === 'working' && message === chat.messages.at(-1)
             return (
               <Fragment key={message.id}>
@@ -257,19 +260,22 @@ function Transcript({
                     </div>
                   ) : (
                     <>
-                      {agent && (
+                      {byline && (
                         <div className="by">
                           <Avatar name={chat.agentName} src={photoUrl} />
-                          {chat.agentName} <Time date={message.created} />
+                          {chat.agentName}
                         </div>
                       )}
                       <div className={streaming ? 'streaming' : undefined}>
                         <MarkdownText text={message.text} />
                       </div>
                       <Files files={message.files} />
-                      {agent && !streaming && message.text && (
+                      {agent && (
                         <div className="flex copy-response">
-                          <CopyButton label="Copy response" text={() => message.text} />
+                          <Time date={message.created} />
+                          {!streaming && message.text && (
+                            <CopyButton label="Copy response" text={() => message.text} />
+                          )}
                         </div>
                       )}
                     </>
@@ -353,7 +359,7 @@ function Transcript({
             }
           }}
         >
-          <ArrowDown size={22} />
+          <ChevronDown size={18} />
         </button>
       )}
     </div>

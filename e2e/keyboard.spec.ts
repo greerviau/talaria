@@ -144,3 +144,23 @@ test('the focused update password stays visible above the keyboard', async ({ pa
   await expect(field).toBeInViewport({ ratio: 1 })
   await expect(field).toBeFocused()
 })
+
+test('a cached green manifest cannot override the current install color online', async ({
+  page,
+  server,
+  context,
+}) => {
+  await signIn(page, server)
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  const color = () =>
+    page.evaluate(async () => (await (await fetch('/manifest.webmanifest')).json()).theme_color)
+  await page.evaluate(async () => {
+    const key = (await caches.keys()).find((name) => name.startsWith('talaria-shell-'))
+    if (!key) throw new Error('Missing shell')
+    const cache = await caches.open(key)
+    await cache.put('/manifest.webmanifest', Response.json({ theme_color: '#006c60' }))
+  })
+  expect(await color()).toBe('#171b1e')
+  await context.setOffline(true)
+  expect(await color()).toBe('#171b1e')
+})

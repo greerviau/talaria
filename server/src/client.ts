@@ -18,6 +18,7 @@ const answer = z.strictObject({
   answer: z.union([sendInput.shape.text, z.array(sendInput.shape.text)]),
 })
 const rename = z.strictObject({ title: sendInput.shape.text })
+const stopAndDone = z.strictObject({ lastActivity: z.int() })
 const action = z.enum(['read', 'stop', 'done', 'reopen', 'rename', 'delete'])
 const image = /^image\/(?:jpeg|png|gif|webp|avif)$/
 
@@ -158,6 +159,11 @@ export function mountClient(
   api.post('/api/chats/:id/answer', async (c) => {
     const input = await json(c, answer)
     core.answer(c.req.param('id'), input.requestId, input.answer)
+    return c.body(null, 204)
+  })
+  api.post('/api/chats/:id/stop-and-done', async (c) => {
+    const { lastActivity } = await json(c, stopAndDone)
+    core.stopAndDone(c.req.param('id'), lastActivity)
     return c.body(null, 204)
   })
   api.post('/api/chats/:id/:action', async (c) => {
