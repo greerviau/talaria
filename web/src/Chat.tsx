@@ -1,5 +1,6 @@
 import {
   ArchiveRestore,
+  ArrowDown,
   ArrowLeft,
   Check,
   Copy,
@@ -187,7 +188,7 @@ function Transcript({
   }, [queue.entries, chat.id, chat.messages])
   const [historyLength] = useState(chat.messages.length)
   const [behind, setBehind] = useState(false)
-  const scroll = useRef<HTMLDivElement>(null)
+  const scroll = useRef<HTMLElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const target = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -208,9 +209,11 @@ function Transcript({
   }, [messageId, follow])
   return (
     <div className="history">
-      <div
+      <section
         ref={scroll}
-        tabIndex={-1}
+        aria-label="Messages"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users must be able to scroll a transcript with no links.
+        tabIndex={0}
         className="scroll chat"
         onScroll={(event) => {
           const box = event.currentTarget
@@ -335,11 +338,13 @@ function Transcript({
             />
           ))}
         </div>
-      </div>
+      </section>
       {behind && (
         <button
           type="button"
-          className="latest outline"
+          className="latest"
+          aria-label="Jump to latest message"
+          title="Jump to latest message"
           onClick={() => {
             const box = scroll.current
             if (box) {
@@ -348,7 +353,7 @@ function Transcript({
             }
           }}
         >
-          Latest
+          <ArrowDown size={22} />
         </button>
       )}
     </div>

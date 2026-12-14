@@ -16,6 +16,8 @@
   --approval: light-dark(#915100, #ffca7e);
   --question: light-dark(#36568a, #abc9ff);
   --failure: light-dark(#aa3827, #ffab95);
+  --stop: light-dark(#bb2424, #ff6363);
+  --stop-bg: light-dark(#bb24241f, #ff525229);
   --highlight: light-dark(#ffe09c, #735015);
   --avatar: light-dark(#e7eefb, #23354c);
   --code-bg: light-dark(#192d2c, #0b1515);

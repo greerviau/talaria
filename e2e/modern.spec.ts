@@ -123,7 +123,13 @@ test('photo and file choices work in new conversations and replies', async ({
     }
     for (const reply of [false, true]) {
       await add.tap()
-      await expect(page.getByRole('menuitem', { name: 'Photo library' })).toBeVisible()
+      const photos = page.getByRole('menuitem', { name: 'Photo library' })
+      const files = page.getByRole('menuitem', { name: 'Choose files' })
+      await expect(photos).toBeVisible()
+      await expect(photos).toHaveCSS(
+        'color',
+        await files.evaluate((el) => getComputedStyle(el).color),
+      )
       await page.keyboard.press('Escape')
       await expect(add).toBeFocused()
       for (const photo of [true, false]) {

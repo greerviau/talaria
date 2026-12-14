@@ -1,4 +1,4 @@
-import { ArrowUp, Folder, Image, Plus, Square, X } from 'lucide-react'
+import { ArrowUp, Folder, Image, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ActionMenu } from './ActionMenu.tsx'
 import { encodeFile, errorText } from './api.ts'
@@ -52,6 +52,7 @@ export function Composer({
   const latest = useRef<string>(undefined)
   const [sendingOrRestoring, setSendingOrRestoring] = useState(true)
   const busy = loading || sendingOrRestoring
+  const hasDraft = !!text.trim() || files.length > 0
   const [error, setError] = useState('')
   const reply = useRef<HTMLTextAreaElement>(null)
   const input = newMessage ?? reply
@@ -101,7 +102,7 @@ export function Composer({
     input.click()
   }
   async function send() {
-    if (waiting || busy || !(text.trim() || files.length)) return
+    if (waiting || busy || !hasDraft) return
     setSendingOrRestoring(true)
     setError('')
     try {
@@ -127,6 +128,9 @@ export function Composer({
     }
   }
   const label = agent ? `Reply to ${agent}` : chatId ? 'Reply' : 'New conversation'
+  const stop = onStop && (
+    <button type="button" className="stop" aria-label="Stop" title="Stop" onClick={onStop} />
+  )
   return (
     <form
       className="foot"
@@ -141,17 +145,12 @@ export function Composer({
         {waiting ? (
           <span aria-live="polite">Waiting for your answer</span>
         ) : (
-          <label className={onStop || text || files.length ? undefined : 'sr-only'} htmlFor={id}>
+          <label className={!chatId && hasDraft ? undefined : 'sr-only'} htmlFor={id}>
             {label}
           </label>
         )}
         {saving && !waiting && <Saving />}
-        {onStop && (
-          <button type="button" className="outline" onClick={onStop}>
-            <Square size={15} fill="currentColor" />
-            Stop
-          </button>
-        )}
+        {waiting && stop}
       </div>
       <div hidden={waiting}>
         {error && <p role="alert">{error}</p>}
@@ -200,7 +199,7 @@ export function Composer({
               ref={input}
               id={id}
               rows={1}
-              placeholder={onStop ? 'Write a reply' : label}
+              placeholder={label}
               autoComplete="off"
               disabled={loading}
               readOnly={busy}
@@ -226,15 +225,18 @@ export function Composer({
                 }
               }}
             />
-            <button
-              className="primary"
-              type="submit"
-              aria-label="Send message"
-              title="Send message"
-              disabled={busy || (!text.trim() && !files.length)}
-            >
-              <ArrowUp size={22} />
-            </button>
+            {!waiting && stop}
+            {(!onStop || hasDraft) && (
+              <button
+                className="primary"
+                type="submit"
+                aria-label="Send message"
+                title="Send message"
+                disabled={busy || !hasDraft}
+              >
+                <ArrowUp size={22} />
+              </button>
+            )}
           </div>
         </div>
       </div>

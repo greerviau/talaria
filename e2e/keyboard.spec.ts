@@ -9,6 +9,7 @@ test('the installed window behind the keyboard matches the dark page', async ({ 
   await signIn(page, server)
   const session = await page.context().newCDPSession(page)
   const { manifest } = await session.send('Page.getAppManifest')
+  expect(manifest.themeColor).toBe(manifest.backgroundColor)
   const background = await page.evaluate((color) => {
     const style = document.createElement('div').style
     style.backgroundColor = color ?? ''

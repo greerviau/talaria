@@ -293,7 +293,7 @@ label {
   padding: 12px 0;
   max-height: calc((100dvh - var(--keyboard-height)) / 5);
 }
-.bar button:where(:first-child) {
+.bar :where(.actions) > button {
   color: var(--metadata);
 }
 .bar:focus-within {
@@ -1019,9 +1019,24 @@ label.preference {
   color: var(--metadata);
   background: var(--rule);
 }
-.compose-box .primary {
+.compose-box .primary,
+.stop {
   border-radius: 50%;
   border: 4px solid var(--paper);
+}
+.stop {
+  background: var(--stop-bg);
+  color: var(--stop);
+}
+.stop::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.stop + .primary {
+  margin-left: -4px;
 }
 :where(.compose-box) .primary:disabled {
   background: var(--bubble);
@@ -1145,12 +1160,32 @@ dialog section:not(.updates) > p {
 }
 .latest {
   position: absolute;
-  bottom: 12px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--paper);
-  color: var(--action);
-  box-shadow: var(--shadow);
+  border-radius: 50%;
+  background: transparent;
+}
+.latest svg {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  background: var(--bubble);
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px light-dark(#0815141a, #0005);
+}
+.chat:has(+ .latest) {
+  scroll-padding-bottom: 80px;
+}
+.chat:has(+ .latest):where(:not(:has(:focus-visible))) {
+  /* The mask alone leaves hidden links and prompt buttons tappable. */
+  --clearance: min(60px, 30%);
+  clip-path: inset(0 0 var(--clearance));
+  mask-image: linear-gradient(
+    black calc(100% - var(--clearance) - 20px),
+    transparent calc(100% - var(--clearance))
+  );
 }
 .day {
   text-align: center;
@@ -1219,6 +1254,7 @@ input::placeholder {
   border: 0;
   padding: 0;
   background: none;
+  align-items: flex-end;
 }
 .compose-box:has(textarea:focus) {
   outline: 2px solid var(--action);
@@ -1476,12 +1512,12 @@ dialog > header.flex > button {
 }
 @media (hover: hover) {
   .heading .finish:hover,
-  .latest:hover {
+  .latest:hover svg {
     background: color-mix(in srgb, var(--selection), var(--action) 10%);
   }
 }
 .heading .finish:active,
-.latest:active {
+.latest:active svg {
   background: color-mix(in srgb, var(--selection), var(--action) 16%);
 }
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Route } from '@playwright/test'
-import { capture, signIn, test } from './fixture.ts'
+import { capture, captureScreen, signIn, test } from './fixture.ts'
 
 test('capture, read a streamed edit, reply, finish and find a message on a phone', async ({
   page,
@@ -77,6 +77,57 @@ test('a long conversation scrolls inside the transcript without scrolling the pa
   await page.getByLabel('Reply to Hermes').focus()
   expect(await page.locator('.chat').evaluate((chat) => chat.scrollTop)).toBeGreaterThan(0)
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(viewport.height)
+  const latest = page.getByRole('button', { name: 'Jump to latest message' })
+  await expect(latest).toBeHidden()
+  const messages = page.getByRole('region', { name: 'Messages' })
+  await page.getByRole('button', { name: 'Conversation actions' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(messages).toBeFocused()
+  await messages.press('Home')
+  await expect(latest).toBeVisible()
+  const hiddenContentReceivesTaps = await messages.evaluate((el) => {
+    const { right, bottom } = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(right - 48, bottom - 24))
+  })
+  expect(hiddenContentReceivesTaps).toBe(false)
+  await captureScreen(page, 'jump-to-latest')
+  await latest.click()
+  await expect(latest).toBeHidden()
+  await expect(messages).toBeFocused()
+  await expect(page.locator('.you').last()).toBeInViewport()
+})
+
+test('stopping a turn keeps the follow-up draft ready to send', async ({ page, server }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await signIn(page, server)
+  await capture(page, 'What time is it?')
+  const stop = page.getByRole('button', { name: 'Stop', exact: true })
+  const send = page.getByRole('button', { name: 'Send message' })
+  const reply = page.getByLabel('Reply to Hermes')
+  await expect(stop).toBeVisible()
+  await expect(send).toBeHidden()
+  await expect(reply).toHaveAttribute('placeholder', 'Reply to Hermes')
+  await captureScreen(page, 'stop')
+  await reply.fill('In Tokyo too.')
+  await expect(send).toBeEnabled()
+  await expect(stop).toBeInViewport({ ratio: 1 })
+  await captureScreen(page, 'stop-and-send')
+  const [chat] = server.core.list()
+  if (!chat) throw new Error('Missing conversation')
+  const stopped = page.waitForResponse(`**/api/chats/${chat.id}/stop`)
+  await stop.click()
+  expect((await stopped).ok()).toBe(true)
+  server.core.receive('hermes', {
+    id: randomUUID(),
+    type: 'complete',
+    chatId: chat.id,
+    outcome: 'stopped',
+  })
+  await expect(stop).toBeHidden()
+  await expect(reply).toHaveValue('In Tokyo too.')
+  await send.click()
+  await expect.poll(() => server.core.detail(chat.id)?.messages.at(-1)?.text).toBe('In Tokyo too.')
 })
 
 test('staying in the inbox is a persistent, reversible device preference', async ({
