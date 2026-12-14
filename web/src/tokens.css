@@ -1,6 +1,8 @@
 /* Tokens from design/README.md. */
 :root {
   color-scheme: light dark;
+  background: var(--paper);
+  --keyboard-height: 0px;
   --paper: light-dark(#ffffff, #171b1e);
   --bubble: light-dark(#eff1f2, #262c30);
   --panel: light-dark(#f7f8f8, #111517);

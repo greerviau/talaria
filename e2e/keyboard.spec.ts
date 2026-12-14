@@ -1,0 +1,97 @@
+import { randomUUID } from 'node:crypto'
+import { expect, type Page } from '@playwright/test'
+import { signIn, test } from './fixture.ts'
+
+const phone = { width: 390, height: 844 }
+test.use({ hasTouch: true, isMobile: true, viewport: phone, colorScheme: 'dark' })
+
+async function standalone(page: Page) {
+  await page.addInitScript(() => {
+    const query = window.matchMedia.bind(window)
+    window.matchMedia = (media) => query(media.replace('(display-mode: standalone)', 'all'))
+  })
+}
+
+// Headless Chromium exposes the keyboard API but has no system keyboard.
+async function inset(page: Page, height: number) {
+  await page.evaluate((height) => {
+    document.documentElement.style.setProperty('--keyboard-height', `${height}px`)
+  }, height)
+}
+
+test('the mobile composer follows a docked keyboard without shrinking the page', async ({
+  page,
+  server,
+}) => {
+  await standalone(page)
+  server.core.receive('hermes', {
+    id: randomUUID(),
+    type: 'message',
+    proactive: true,
+    messageId: randomUUID(),
+    text: 'Long reply\n'.repeat(80),
+  })
+  await signIn(page, server)
+  await expect(page.locator('#root')).toHaveCSS('transition-property', 'padding-bottom')
+  for (const name of ['New conversation', 'Reply to Hermes']) {
+    if (name === 'Reply to Hermes') await page.locator('.row').tap()
+    const field = page.getByLabel(name, { exact: true })
+    await field.tap()
+    const composer = page.locator('.foot:visible')
+    const bottom = () => composer.evaluate((el) => el.getBoundingClientRect().bottom)
+    for (const height of [120, 364, 170, 0]) {
+      await inset(page, height)
+      await expect.poll(bottom).toBe(phone.height - height)
+      await expect(field).toBeFocused()
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(phone.height)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    }
+    await field.blur()
+  }
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(23, 27, 30)')
+  expect(
+    await page.evaluate(() => Reflect.get(navigator, 'virtualKeyboard')?.overlaysContent),
+  ).toBe(true)
+  await page.getByRole('button', { name: 'Conversation actions' }).tap()
+  await page.getByRole('menuitem', { name: 'Rename' }).tap()
+  await inset(page, 410)
+  await expect
+    .poll(() => page.getByRole('dialog').evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThanOrEqual(434)
+})
+
+test('a browser without keyboard overlays still resizes the composer', async ({ page, server }) => {
+  await standalone(page)
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'virtualKeyboard', { value: undefined }),
+  )
+  await signIn(page, server)
+  await page.getByLabel('New conversation').tap()
+  await page.setViewportSize({ width: phone.width, height: 480 })
+  await expect(page.locator('.foot:visible')).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(480)
+})
+
+test('reduced motion moves the draft above the keyboard immediately', async ({ page, server }) => {
+  await standalone(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await signIn(page, server)
+  const field = page.getByLabel('New conversation')
+  await field.tap()
+  await field.fill('Keep this draft')
+  await inset(page, 364)
+  expect(
+    await page.locator('.foot:visible').evaluate((el) => el.getBoundingClientRect().bottom),
+  ).toBe(480)
+  await inset(page, 0)
+  await expect(field).toHaveValue('Keep this draft')
+  expect(server.core.list()).toHaveLength(0)
+})
+
+test('a mobile browser tab keeps native keyboard resizing', async ({ page, server }) => {
+  await signIn(page, server)
+  await page.getByLabel('New conversation').tap()
+  expect(
+    await page.evaluate(() => Reflect.get(navigator, 'virtualKeyboard')?.overlaysContent),
+  ).toBe(false)
+})

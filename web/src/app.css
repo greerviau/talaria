@@ -291,7 +291,7 @@ label {
   resize: none;
   field-sizing: content;
   padding: 12px 0;
-  max-height: 20dvh;
+  max-height: calc((100dvh - var(--keyboard-height)) / 5);
 }
 .bar button:where(:first-child) {
   color: var(--metadata);
@@ -981,6 +981,7 @@ label.preference {
 }
 #root {
   height: 100dvh;
+  padding-bottom: var(--keyboard-height);
   display: flex;
   flex-direction: column;
 }
@@ -1080,6 +1081,10 @@ table {
 }
 .chat li + li {
   margin-top: 4px;
+}
+dialog:where(:not(.viewer)) {
+  bottom: var(--keyboard-height);
+  max-height: calc(100dvh - var(--keyboard-height) - 32px);
 }
 dialog {
   box-shadow: var(--shadow);
@@ -1534,6 +1539,9 @@ dialog > header.flex > button {
   border-radius: 50%;
 }
 @media (prefers-reduced-motion: no-preference) {
+  #root {
+    transition: padding-bottom 140ms ease-out;
+  }
   .loading {
     animation: appear 120ms ease-out;
   }
