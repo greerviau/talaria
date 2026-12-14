@@ -32,6 +32,9 @@ test('the mobile composer follows a docked keyboard without shrinking the page',
     text: 'Long reply\n'.repeat(80),
   })
   await signIn(page, server)
+  expect(
+    await page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard-height')),
+  ).toBe('env(keyboard-inset-height, 0px)')
   await expect(page.locator('#root')).toHaveCSS('transition-property', 'padding-bottom')
   for (const name of ['New conversation', 'Reply to Hermes']) {
     if (name === 'Reply to Hermes') await page.locator('.row').tap()
@@ -94,4 +97,35 @@ test('a mobile browser tab keeps native keyboard resizing', async ({ page, serve
   expect(
     await page.evaluate(() => Reflect.get(navigator, 'virtualKeyboard')?.overlaysContent),
   ).toBe(false)
+  expect(
+    await page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard-height')),
+  ).toBe('')
+})
+
+test('the focused update password stays visible above the keyboard', async ({ page, server }) => {
+  await standalone(page)
+  await page.route('**/api/updates**', (route) =>
+    route.fulfill({
+      json: {
+        installed: '0.1.3',
+        enabled: true,
+        latest: {
+          version: '0.2.0',
+          notes: 'Updated the inbox and attachment picker.',
+          review: 'a'.repeat(64),
+          compatible: true,
+          restartGateway: false,
+        },
+      },
+    }),
+  )
+  await signIn(page, server)
+  await page.getByRole('button', { name: 'Settings' }).tap()
+  await page.getByRole('button', { name: 'Install update' }).tap()
+  const field = page.getByLabel('Talaria password')
+  await field.tap()
+  await inset(page, 364)
+  await expect(page.getByRole('dialog')).toHaveCSS('bottom', '364px')
+  await expect(field).toBeInViewport({ ratio: 1 })
+  await expect(field).toBeFocused()
 })
