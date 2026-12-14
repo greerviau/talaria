@@ -1,10 +1,11 @@
-import { ArrowUp, Folder, Image, Plus, X } from 'lucide-react'
+import { ArrowUp, Camera, Folder, Image, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ActionMenu } from './ActionMenu.tsx'
 import { encodeFile, errorText } from './api.ts'
 import { DraftImage, isImage } from './ImagePreview.tsx'
 import { wake } from './Outbox.tsx'
 import { cached, draftKey, enqueue, remember, takeDraft } from './storage.ts'
+import { typingHints } from './typing.ts'
 
 type Draft = { revision?: string; text: string; files: { key: string; file: File }[] }
 
@@ -95,12 +96,24 @@ export function Composer({
       })
   }
 
-  function choose(accept: string) {
+  function choose(source: 'camera' | 'library' | 'files') {
     const input = picker.current
     if (!input || busy) return
-    input.accept = accept
+    input.accept = source === 'files' ? '' : 'image/*'
+    input.multiple = source !== 'camera'
+    if (source === 'camera') input.setAttribute('capture', 'environment')
+    else input.removeAttribute('capture')
     input.click()
   }
+
+  const actions = [
+    { label: 'Photo library', icon: <Image size={20} />, run: () => choose('library') },
+    { label: 'Choose files', icon: <Folder size={20} />, run: () => choose('files') },
+  ]
+  if (globalThis.matchMedia?.('(any-pointer: coarse)').matches) {
+    actions.unshift({ label: 'Camera', icon: <Camera size={20} />, run: () => choose('camera') })
+  }
+
   async function send() {
     if (waiting || busy || !hasDraft) return
     setSendingOrRestoring(true)
@@ -177,10 +190,7 @@ export function Composer({
               label="Add attachments"
               icon={<Plus size={24} />}
               disabled={busy}
-              actions={[
-                { label: 'Photo library', icon: <Image size={20} />, run: () => choose('image/*') },
-                { label: 'Choose files', icon: <Folder size={20} />, run: () => choose('') },
-              ]}
+              actions={actions}
             />
             <input
               hidden
@@ -200,7 +210,7 @@ export function Composer({
               id={id}
               rows={1}
               placeholder={label}
-              autoComplete="off"
+              {...typingHints()}
               disabled={loading}
               readOnly={busy}
               value={text}

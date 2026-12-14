@@ -33,7 +33,7 @@ Inbox rows name the reason and pair it with an arrow, shield, question bubble, e
 
 ## Composing
 
-On phones, start a conversation from the bottom of the inbox. On desktop, New conversation opens a separate draft in the main pane. Use the plus button for Photo library or Choose files. The browser chooses the system picker.
+On phones, start a conversation from the bottom of the inbox. On desktop, New conversation opens a separate draft in the main pane. Use the plus button for Photo library or Choose files. On touch devices, tap Camera to take a photo. Talaria requests the rear camera and adds the photo to the draft.
 
 The chart toggle appears on tables with a final Change column, unique row labels and comparable increases marked with a plus sign. Zero can omit the sign. The table view retains the original values and Markdown formatting.
 

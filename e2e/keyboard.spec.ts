@@ -34,6 +34,48 @@ async function inset(page: Page, height: number) {
   }, height)
 }
 
+test('phone drafts and answers leave corrections to the keyboard when moving the caret', async ({
+  page,
+  server,
+}) => {
+  await standalone(page)
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Rename a room' })
+  await signIn(page, server)
+  async function checkTyping(name: string) {
+    const field = page.getByLabel(name, { exact: true })
+    await field.fill('Fouier')
+    await field.tap({ position: { x: 18, y: 24 } })
+    const caret = await field.evaluate(
+      (el: HTMLInputElement | HTMLTextAreaElement) => el.selectionStart,
+    )
+    expect(caret).toBeGreaterThan(0)
+    expect(caret).toBeLessThan(6)
+    await field.tap()
+    await expect(field).toBeFocused()
+    await expect(field).toHaveJSProperty('selectionStart', 6)
+    await page.keyboard.insertText(' room')
+    await expect(field).toHaveValue('Fouier room')
+    expect(await field.getAttribute('autocomplete')).not.toBe('off')
+    expect(await field.getAttribute('autocorrect')).not.toBe('off')
+    await expect(field).toHaveJSProperty('spellcheck', false)
+  }
+  await checkTyping('New conversation')
+  await page.getByRole('button', { name: /Working/ }).tap()
+  await page.locator('.row').tap()
+  await checkTyping('Reply to Hermes')
+  core.receive('hermes', {
+    id: randomUUID(),
+    type: 'prompt',
+    kind: 'clarify',
+    chatId,
+    requestId: randomUUID(),
+    text: 'Which room?',
+    options: ['Hall', 'Den'],
+  })
+  await checkTyping('Answer')
+})
+
 test('the mobile composer follows a docked keyboard without shrinking the page', async ({
   page,
   server,

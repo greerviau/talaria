@@ -6,7 +6,8 @@ File selection, image preview, removal and downloads.
 
 ## How to reach it
 
-Open Add attachments in a new conversation or a reply. Choose Photo library or Choose files. Open a thumbnail to zoom.
+Open Add attachments in a new conversation or a reply. On a phone, tap Camera to take a photo.
+Use Photo library or Choose files for existing files. Open a thumbnail to zoom.
 Use the filename to download the original.
 
 ## Driving it

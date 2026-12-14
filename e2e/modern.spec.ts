@@ -103,7 +103,13 @@ test('mobile rows lead with subjects and leave room for messages', async ({ page
   await captureScreen(page, 'actions')
 })
 
-test('photo and file choices work in new conversations and replies', async ({
+test('the desktop attachment menu only offers existing files', async ({ page, server }) => {
+  await signIn(page, server)
+  await page.getByRole('button', { name: 'Add attachments' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Photo library', 'Choose files'])
+})
+
+test('camera, library and file choices work in new conversations and replies', async ({
   browser,
   server,
 }) => {
@@ -121,8 +127,11 @@ test('photo and file choices work in new conversations and replies', async ({
       mimeType: 'image/png',
       buffer: await page.locator('.wordmark').screenshot(),
     }
+    const shot = { ...image, name: 'camera.png' }
     for (const reply of [false, true]) {
       await add.tap()
+      await expect(page.getByRole('menuitem', { name: 'Camera' })).toBeFocused()
+      if (!reply) await captureScreen(page, 'picker')
       const photos = page.getByRole('menuitem', { name: 'Photo library' })
       const files = page.getByRole('menuitem', { name: 'Choose files' })
       await expect(photos).toBeVisible()
@@ -132,18 +141,22 @@ test('photo and file choices work in new conversations and replies', async ({
       )
       await page.keyboard.press('Escape')
       await expect(add).toBeFocused()
-      for (const photo of [true, false]) {
+      for (const { name, accept, capture, selection } of [
+        { name: 'Camera', accept: 'image/*', capture: 'environment', selection: shot },
+        { name: 'Photo library', accept: 'image/*', capture: null, selection: [image, image] },
+        { name: 'Choose files', accept: '', capture: null, selection: file },
+      ]) {
         await add.tap()
-        if (!reply && photo) await captureScreen(page, 'picker')
         const choice = page.waitForEvent('filechooser')
-        await page.getByRole('menuitem', { name: photo ? 'Photo library' : 'Choose files' }).tap()
+        await page.getByRole('menuitem', { name }).tap()
         const picker = await choice
-        expect(picker.isMultiple()).toBe(true)
-        expect(await picker.element().evaluate((el) => (el as HTMLInputElement).accept)).toBe(
-          photo ? 'image/*' : '',
-        )
-        await picker.setFiles(photo ? [image, image] : file)
+        expect(picker.isMultiple()).toBe(capture === null)
+        expect(await picker.element().getAttribute('accept')).toBe(accept)
+        expect(await picker.element().getAttribute('capture')).toBe(capture)
+        await picker.setFiles(selection)
       }
+      const draft = page.getByRole('form', { name: reply ? 'Reply' : 'Start a conversation' })
+      await expect(draft.getByRole('button', { name: 'Preview camera.png' })).toBeVisible()
       await page.getByRole('button', { name: 'Remove photo.png' }).first().tap()
       await page.getByRole('button', { name: 'Send message' }).tap()
       await expect(page.locator('.you')).toHaveCount(reply ? 2 : 1)
@@ -153,7 +166,7 @@ test('photo and file choices work in new conversations and replies', async ({
             .detail(server.core.list()[0]?.id ?? '')
             ?.messages[reply ? 1 : 0]?.files.map((f) => f.name),
         )
-        .toEqual(['photo.png', 'sample.txt'])
+        .toEqual(['camera.png', 'photo.png', 'sample.txt'])
     }
   } finally {
     await page.close()

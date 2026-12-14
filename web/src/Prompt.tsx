@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { chatPath, errorText, type Pending, post, RequestError, refresh } from './api.ts'
+import { typingHints } from './typing.ts'
 
 export function Prompt({
   chatId,
@@ -122,7 +123,7 @@ export function Prompt({
           >
             <input
               aria-label="Answer"
-              autoComplete="off"
+              {...typingHints()}
               placeholder="Type an answer"
               value={text}
               disabled={busy}

@@ -2,6 +2,44 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { captureScreen, signIn, test } from './fixture.ts'
 
+test('phone questions wrap the buttons before splitting a recommended answer', async ({
+  page,
+  server,
+}) => {
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Rename a room' })
+  const recommended = 'Open Area (Recommended)'
+  core.receive('hermes', {
+    id: randomUUID(),
+    type: 'prompt',
+    kind: 'clarify',
+    chatId,
+    requestId: randomUUID(),
+    text: 'What should I rename "Dining Room" to?',
+    options: [recommended, 'Great Room', 'Den'],
+  })
+  await page.setViewportSize({ width: 412, height: 900 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await signIn(page, server)
+  await page.locator('.row.clarify').click()
+  const answer = page.getByRole('button', { name: recommended })
+  await expect(answer).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [412, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await captureScreen(page, `question-${width}`)
+    const lines = await answer.evaluate((button) => {
+      const range = document.createRange()
+      range.selectNodeContents(button)
+      return range.getClientRects().length
+    })
+    expect(lines).toBe(1)
+    await expect(answer).toBeInViewport({ ratio: 1 })
+  }
+  await answer.click()
+  await expect.poll(() => core.detail(chatId)?.prompts).toEqual([])
+})
+
 test('a prompt can only be answered once across two open devices', async ({
   page,
   browser,

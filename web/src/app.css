@@ -1029,6 +1029,10 @@ label.preference {
   padding: 0 8px;
   overflow-wrap: anywhere;
 }
+:where(.clarify) .choice button {
+  flex-basis: auto;
+  padding: 8px 16px;
+}
 #root {
   height: 100dvh;
   padding-bottom: var(--keyboard-height);
