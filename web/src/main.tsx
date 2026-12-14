@@ -3,6 +3,7 @@ import './tokens.css'
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { applyTheme } from './theme.ts'
 
 function failed() {
   window.dispatchEvent(new Event('install-failed'))
@@ -36,8 +37,7 @@ function Root() {
   return <App />
 }
 
-const theme = localStorage.getItem('talaria.theme')
-if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme
+applyTheme(localStorage.getItem('talaria.theme'))
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')

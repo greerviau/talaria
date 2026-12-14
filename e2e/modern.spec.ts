@@ -53,6 +53,22 @@ test('starting a new conversation after leaving a search result focuses the comp
   await expect(page.getByRole('textbox', { name: 'New conversation' })).toBeFocused()
 })
 
+test('mobile theme persists on reload and updates the browser color', async ({ page, server }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, server)
+  const color = page.locator('meta[name="theme-color"]')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Use dark theme' }).click()
+  await expect(color.first()).toHaveAttribute('content', '#171b1e')
+  await page.reload()
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await expect(color.first()).toHaveAttribute('content', '#171b1e')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Use light theme' }).click()
+  await expect(color.last()).toHaveAttribute('content', '#ffffff')
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
+})
+
 test('mobile rows lead with subjects and leave room for messages', async ({ page, server }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   server.core.receive('hermes', {
@@ -158,6 +174,11 @@ test('comparable changes can switch to a chart without losing the source table',
     'true',
   )
   await expect(page.getByText('+72 GB', { exact: true })).toBeVisible()
+  const bars = page.locator('.chart-row i')
+  const widths = await bars.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().width),
+  )
+  expect(widths[1]).toBeCloseTo((widths[0] ?? 0) / 8, 1)
   await captureScreen(page, 'chart')
   await page.getByRole('button', { name: 'Show full table' }).click()
   await expect(page.getByRole('cell', { name: '312 GB' })).toBeVisible()

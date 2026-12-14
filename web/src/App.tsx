@@ -7,6 +7,7 @@ import { Inbox } from './Inbox.tsx'
 import { Loading } from './Loading.tsx'
 import { useLive } from './live.ts'
 import { Outbox, useOutbox } from './Outbox.tsx'
+import { applyTheme } from './theme.ts'
 import './app.css'
 
 function route() {
@@ -41,7 +42,7 @@ function Mailbox({ session, children }: { session: Session; children: ReactNode 
       title={`Use ${nextTheme} theme`}
       onClick={() => {
         localStorage.setItem('talaria.theme', nextTheme)
-        document.documentElement.style.colorScheme = nextTheme
+        applyTheme(nextTheme)
         setTheme(nextTheme)
       }}
     >

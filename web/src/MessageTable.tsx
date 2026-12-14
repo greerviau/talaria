@@ -36,9 +36,10 @@ function changes(table: Element) {
     const value = data.at(-1)
     if (!label || !value || data.length !== headings.length) return
     if (values.some((item) => item.label === label)) return
-    const match = /^\+?(\d+(?:\.\d+)?)\s*(%|[a-zA-Z]+)?$/.exec(value)
-    if (!match) return
-    const amount = Number(match[1])
+    const match = /^(\+?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?)\s*(%|[a-zA-Z]+)?$/.exec(value)
+    if (!match?.[1]) return
+    const amount = Number(match[1].replaceAll(',', ''))
+    if (amount > 0 && !value.startsWith('+')) return
     const suffix = match[2] ?? ''
     if (!Number.isFinite(amount) || (unit !== undefined && unit !== suffix)) return
     unit = suffix

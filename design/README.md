@@ -35,7 +35,7 @@ Inbox rows name the reason and pair it with an arrow, shield, question bubble, e
 
 On phones, start a conversation from the bottom of the inbox. On desktop, New conversation opens a separate draft in the main pane. Use the plus button for Photo library or Choose files. The browser chooses the system picker.
 
-The chart toggle appears on tables with a final Change column, unique row labels and comparable nonnegative amounts. The table view retains the original values and Markdown formatting.
+The chart toggle appears on tables with a final Change column, unique row labels and comparable increases marked with a plus sign. Zero can omit the sign. The table view retains the original values and Markdown formatting.
 
 ## Original mockup assumptions
 

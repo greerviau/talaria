@@ -85,3 +85,27 @@ test.each([
   expect(result).toContain('<table>')
   expect(result).not.toContain('Show growth chart')
 })
+
+test.each(['48213', '2024', '3rd'])('a bare change identifier stays in a table (%s)', (value) => {
+  const data = `| Name | Change |
+|---|---|
+| One | ${value} |
+| Two | ${value} |`
+  const result = html(
+    <Markdown remarkPlugins={[remarkGfm]} components={{ table: MessageTable }}>
+      {data}
+    </Markdown>,
+  )
+  expect(result).toContain('<table>')
+})
+
+test('a chart can compare grouped amounts and zero', () => {
+  const data = '| Name | Change |\n|---|---|\n| One | +1,200 GB |\n| Two | 0 GB |'
+  const result = html(
+    <Markdown remarkPlugins={[remarkGfm]} components={{ table: MessageTable }}>
+      {data}
+    </Markdown>,
+  )
+  expect(result).toContain('Show growth chart')
+  expect(result).toContain('+1,200 GB')
+})
