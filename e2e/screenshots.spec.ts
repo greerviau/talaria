@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { captureScreen, signIn, test } from './fixture.ts'
 
+// The README images come from these captures. Render them sharp on high-density displays.
+test.use({ deviceScaleFactor: 2 })
+
 test('capture synthetic conversations', async ({ page, server }) => {
   const dir = process.env.CAPTURE_DIR
   test.skip(!dir, 'Set CAPTURE_DIR to save UI screenshots')
@@ -62,6 +65,7 @@ test('capture synthetic conversations', async ({ page, server }) => {
   await signIn(page, server)
   async function shot(name: string, width: number) {
     await page.setViewportSize({ width, height: width >= 880 ? 800 : 844 })
+    await page.mouse.move(0, 0)
     await captureScreen(page, name)
   }
   await expect(page.locator('.row')).toHaveCount(5)

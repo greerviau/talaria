@@ -1,15 +1,17 @@
 # Install Talaria
 
-Build on a development machine with Node 22.18 or later in the Node 22 series.
+Build on the Linux host that runs Hermes, or on another machine, with Node 22.18 or later in the Node 22 series.
 
 ```sh
+git clone https://github.com/greerviau/talaria.git
+cd talaria
 npm ci
 npm run build
 ```
 
 To enable signed updates, follow the [release guide](releases.md) first. Put the verified public key in `dist/release.pub`. Without a key, a fresh install supports manual updates only. Reinstalling keeps the existing key unless you supply a replacement.
 
-Copy the entire `dist` directory to the Linux host that runs Hermes. Keep `talaria.js`, `web/` and `plugin/talaria/` together.
+If you built on another machine, copy the entire `dist` directory to the Hermes host. Keep `talaria.js`, `web/` and `plugin/talaria/` together.
 
 ## Set up the service
 
@@ -17,7 +19,7 @@ Use the account that runs the Hermes gateway. The host needs Node 22.18 or later
 
 If you use a custom `HERMES_HOME`, export the same path before each command. For a path ending in `profiles/<name>`, the installer restarts that profile's gateway. For a root Hermes home, it selects the default profile even if Hermes saved a different one.
 
-From the directory that contains `dist`, run the installer in a terminal.
+From the directory that contains `dist`, run the installer in a terminal. Hermes can prepare the build from a chat, but you must run this command yourself. The password prompt needs a terminal, and Hermes refuses to restart its gateway from inside the gateway.
 
 ```sh
 node dist/talaria.js install
