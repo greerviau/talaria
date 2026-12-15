@@ -22,7 +22,7 @@ the manual installation. A new signing key requires a manual trust change.
 
 Set the root package version to a new stable `X.Y.Z` and commit the change.
 Start from a clean checkout of that commit. Run the [development and gateway
-checks](../README.md#development), including a fresh build and browser tests.
+checks](development.md#run-the-checks), including a fresh build and browser tests.
 Stop if any check fails. Use that same checkout and build for signing.
 
 Write the public release notes in `$HOME/talaria-notes.md`. The app displays
