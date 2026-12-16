@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { captureScreen, login, signIn, test } from './fixture.ts'
 
+const tapSize = 48
 const sideGap = 12
 const iconGap = 8
 const verticalGap = 4
@@ -20,7 +21,7 @@ async function checkButtons(page: Page, screen: string) {
     ),
   )
   const problems = await page.evaluate(
-    ({ sideGap, iconGap, verticalGap, neighborGap }) => {
+    ({ tapSize, sideGap, iconGap, verticalGap, neighborGap }) => {
       type Box = { left: number; right: number; top: number; bottom: number }
       const dialogs = document.querySelectorAll('dialog[open]')
       const scope = document.querySelector('.menu') ?? dialogs[dialogs.length - 1] ?? document.body
@@ -74,7 +75,16 @@ async function checkButtons(page: Page, screen: string) {
         const labels = textBoxes(button)
         const icon = button.querySelector('svg')
         const drawn = icon && Number.parseFloat(getComputedStyle(icon).paddingLeft) > 0
-        const fill = (drawn ? icon : button).getBoundingClientRect()
+        const tap = button.getBoundingClientRect()
+        if (Math.min(tap.width, tap.height) < tapSize - 0.5)
+          found.push(`${name}: ${tap.width.toFixed(1)} x ${tap.height.toFixed(1)}px tap target`)
+        // A clipped fill leaves the border as an invisible part of the tap target.
+        const style = getComputedStyle(button)
+        const inset =
+          style.backgroundClip === 'padding-box' ? Number.parseFloat(style.borderTopWidth) : 0
+        const fill = drawn
+          ? icon.getBoundingClientRect()
+          : new DOMRect(tap.x + inset, tap.y + inset, tap.width - 2 * inset, tap.height - 2 * inset)
         const content = labels.map(({ box }) => box)
         if (icon && !drawn && !button.matches('.row')) content.push(icon.getBoundingClientRect())
         if (content.length) {
@@ -104,11 +114,11 @@ async function checkButtons(page: Page, screen: string) {
       }
       return found
     },
-    { sideGap, iconGap, verticalGap, neighborGap },
+    { tapSize, sideGap, iconGap, verticalGap, neighborGap },
   )
   if (process.env.CAPTURE_DIR) {
     const fills = await page.addStyleTag({
-      content: 'button, .copy-response svg { background: var(--bubble) }',
+      content: 'button, .copy-response svg { background-color: var(--bubble) }',
     })
     await captureScreen(page, `buttons-${screen}`)
     await fills.evaluate((style) => (style as Element).remove())
@@ -284,3 +294,52 @@ for (const width of [320, 412, 1280]) {
     await check('notices')
   })
 }
+
+test('the copy icon on a code block stays visible on hover in both themes', async ({
+  page,
+  server,
+}) => {
+  server.core.receive('hermes', {
+    type: 'message',
+    proactive: true,
+    id: randomUUID(),
+    messageId: randomUUID(),
+    text: 'Check the timer.\n\n```sh\nsystemctl status backup.timer\n```',
+  })
+  await signIn(page, server)
+  await page.locator('.row').click()
+  const copy = page.getByRole('button', { name: 'Copy code' })
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await copy.hover()
+    await captureScreen(page, `copy-code-${colorScheme}`)
+    const { contrast, filled } = await copy.evaluate((button) => {
+      const canvas = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+      const block = button.parentElement?.querySelector('pre')
+      if (!block) throw new Error('Missing code block')
+      function luminance(...colors: string[]) {
+        for (const color of colors) {
+          canvas.fillStyle = color
+          canvas.fillRect(0, 0, 1, 1)
+        }
+        const [red = 0, green = 0, blue = 0] = Array.from(
+          canvas.getImageData(0, 0, 1, 1).data,
+          (value) => {
+            const part = value / 255
+            return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+          },
+        )
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      }
+      const page = getComputedStyle(block).backgroundColor
+      const fill = luminance(page, getComputedStyle(button).backgroundColor)
+      const icon = luminance(getComputedStyle(button).color)
+      return {
+        contrast: (Math.max(fill, icon) + 0.05) / (Math.min(fill, icon) + 0.05),
+        filled: fill !== luminance(page),
+      }
+    })
+    expect(filled, colorScheme).toBe(true)
+    expect(contrast, colorScheme).toBeGreaterThan(4.5)
+  }
+})
