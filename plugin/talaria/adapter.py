@@ -13,7 +13,7 @@ from gateway.platforms.send_targets import StandaloneSendPolicy, parse_nonempty
 
 from .files import encode_files, receive_files
 from .prompts import PromptMixin
-from .protocol import DEFAULT_URL
+from .protocol import DEFAULT_URL, MAX_FILES_BYTES
 from .transport import Link, Rejected
 
 log = logging.getLogger(__name__)
@@ -316,5 +316,12 @@ def register(ctx):
         standalone_send=StandaloneSendPolicy(label="Talaria", all_sends=True),
         target_ref_syntax_fn=parse_nonempty,
         max_message_length=0,
-        platform_hint="Talaria is a private chat with the owner. It renders Markdown and accepts files.",
+        platform_hint=(
+            "You are in Talaria, a private chat with the owner. It renders Markdown. "
+            "You can send files natively: write MEDIA:/absolute/path/to/file on its own "
+            "line in your reply, outside code formatting. Any file type works, up to "
+            f"{MAX_FILES_BYTES // 1024**2} MiB per file. PNG, JPEG, GIF and WebP images "
+            "appear inline and other files appear as downloads. When the owner asks for a "
+            "file, send it this way instead of uploading it elsewhere."
+        ),
     )

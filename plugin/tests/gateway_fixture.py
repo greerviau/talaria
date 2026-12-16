@@ -74,7 +74,17 @@ class Model(BaseHTTPRequestHandler):
                 "terminal", command="hermes send --to talaria:one 'in-process delivery'"
             )
         elif "REPORT_FILE" in user:
-            output = f"Attached. MEDIA:{self.server.report}"
+            # Attach only when the platform hint taught the tag, as a real model would.
+            taught = any(
+                "Talaria" in text(m) and "MEDIA:/absolute/path" in text(m)
+                for m in messages
+                if m["role"] == "system"
+            )
+            output = (
+                f"Attached.\nMEDIA:{self.server.report}\nMEDIA:{self.server.weights}"
+                if taught
+                else "I have no way to attach files."
+            )
         elif "SLOW" in user:
             output = "Waiting for interruption. " * 80
             delay = 0.2
@@ -130,6 +140,9 @@ def profile(home, url, secret, timeout=30):
         model.title_ready.set()
         model.report = Path(home) / "report.txt"
         model.report.write_text("attachment data")
+        # Hermes parses extensions it does not recognize on a separate path.
+        model.weights = Path(home) / "weights.onnx"
+        model.weights.write_bytes(b"\x00model")
         config = {
             "model": {
                 "provider": "custom",
