@@ -640,16 +640,6 @@ code {
   font: var(--code-size) / 1.6 var(--font-code);
   letter-spacing: 0;
 }
-.streaming > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
-.streaming:not(:has(> :is(p, h1, h2, h3, h4, h5, h6):last-child))::after {
-  content: "";
-  display: inline-block;
-  background: var(--metadata);
-  width: 2px;
-  height: 1em;
-  vertical-align: middle;
-  margin-left: 4px;
-}
 table {
   font-size: 14px;
   width: 100%;
@@ -1638,10 +1628,6 @@ dialog > header.flex > button {
   .activity i:last-child {
     animation-delay: 240ms;
   }
-  .streaming::after,
-  .streaming > :last-child::after {
-    animation: breathe 1s ease-in-out infinite;
-  }
   .history:not(.loading-history) {
     animation: settle 140ms ease-out;
   }
@@ -1709,11 +1695,6 @@ dialog > header.flex > button {
   @keyframes loading-pulse {
     50% {
       opacity: 0.64;
-    }
-  }
-  @keyframes breathe {
-    50% {
-      opacity: 0.42;
     }
   }
   @keyframes lift {

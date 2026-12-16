@@ -39,6 +39,7 @@ Conversations:
 
 - Sending a new conversation opens it. Settings has a per-device option to stay in the inbox.
 - All Hermes messages between two owner messages share one name and photo. Each message keeps its own time and copy button.
+- Working and its moving dots stay below the last message until Hermes finishes, including after Hermes has posted an update. They replace the streaming cursor and repeat the name and photo only after an owner message.
 - Jump to latest is a small translucent circle with a down chevron. It disappears at the bottom of the conversation.
 - Stop is a translucent red circle with a brighter red square, inside the reply field. It takes the place of Send until the owner types, then both show.
 - Images keep their proportions and use the message width, in both directions. Small images are not enlarged. Tapping one opens the in-app viewer. Download is a separate action.
