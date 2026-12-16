@@ -28,7 +28,7 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
     text: 'Checking the timer',
   })
   await expect(page.locator('.agent')).toContainText('Checking the timer')
-  await expect(working).toHaveCount(0)
+  await expect(working).toBeVisible()
   core.receive('hermes', {
     id: randomUUID(),
     type: 'edit',
@@ -39,6 +39,7 @@ test('capture, read a streamed edit, reply, finish and find a message on a phone
   core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
   await expect(page.locator('.agent strong')).toHaveText('midnight')
   await expect(page.locator('.agent pre')).toContainText('OnCalendar')
+  await expect(working).toHaveCount(0)
   const reply = page.getByLabel('Reply to Hermes')
   await reply.fill('Leave it as scheduled.')
   await reply.press('Enter')
@@ -237,11 +238,83 @@ test('Hermes replies share a header until the next owner message', async ({ page
   await expect(page.locator('.agent .copy-response time')).toHaveCount(4)
   const copies = page.getByRole('button', { name: 'Copy response' })
   await expect(copies).toHaveCount(4)
+  const target = await copies.first().boundingBox()
+  expect(target?.width).toBeGreaterThanOrEqual(48)
+  expect(target?.height).toBeGreaterThanOrEqual(48)
   await captureScreen(page, 'grouped')
   await copies.nth(1).click()
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe('Only the lamp supports warm white.')
+})
+
+test('Working stays below the last message until Hermes finishes', async ({ page, server }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { core } = server
+  const { chatId } = core.send({ id: randomUUID(), text: 'Train the wake word' })
+  const update = (text: string) =>
+    core.receive('hermes', {
+      id: randomUUID(),
+      type: 'message',
+      chatId,
+      messageId: randomUUID(),
+      text,
+      interim: true,
+    })
+  await signIn(page, server)
+  await page.getByRole('button', { name: /Working.*1/ }).click()
+  await page.locator('.row').click()
+  const chat = page.getByRole('region', { name: 'Conversation', exact: true })
+  const working = chat.getByText('Hermes is working')
+  const names = chat.locator('.by')
+  const belowLastMessage = async () => {
+    const indicator = await chat.locator('.activity').boundingBox()
+    const message = await chat.locator('.owner, .agent').last().boundingBox()
+    return (indicator?.y ?? 0) >= (message ? message.y + message.height : Infinity)
+  }
+  await expect(working).toBeVisible()
+  await expect(names).toHaveCount(1)
+
+  update('The setup is running.')
+  update('Still running. I will keep checking.')
+  await expect(chat.locator('.agent')).toHaveCount(2)
+  await expect(working).toBeVisible()
+  await expect.poll(belowLastMessage).toBe(true)
+  await expect(names).toHaveCount(1)
+  await expect(chat.getByRole('button', { name: 'Copy response' })).toHaveCount(2)
+  await expect(chat.getByText('Working', { exact: true })).toBeVisible()
+  await captureScreen(page, 'working')
+  await page.setViewportSize({ width: 320, height: 680 })
+  await expect.poll(belowLastMessage).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await captureScreen(page, 'working-dark')
+
+  let release!: () => void
+  const sending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/send', async (route) => {
+    await sending
+    await route.continue()
+  })
+  const reply = page.getByLabel('Reply to Hermes')
+  await reply.fill('Use the larger dataset')
+  await reply.press('Enter')
+  await expect(chat.locator('.pending')).toBeVisible()
+  await expect.poll(belowLastMessage).toBe(true)
+  await expect(names).toHaveCount(2)
+  release()
+  await expect(chat.locator('.pending')).toHaveCount(0)
+  await expect(chat.locator('.owner')).toHaveCount(2)
+  await expect(working).toBeVisible()
+  await expect.poll(belowLastMessage).toBe(true)
+  await expect(names).toHaveCount(2)
+  await captureScreen(page, 'working-follow-up')
+
+  core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
+  await expect(chat.getByRole('button', { name: 'Stop' })).toHaveCount(0)
+  await expect(working).toHaveCount(0)
 })
 
 test('inbox Done and Undo leave the draft and route alone', async ({ page, server }) => {

@@ -233,7 +233,6 @@ function Transcript({
             const agent = message.author === 'agent'
             const byline = agent && showAgent
             if (owner || agent) showAgent = owner
-            const streaming = agent && chat.state === 'working' && message === chat.messages.at(-1)
             return (
               <Fragment key={message.id}>
                 {newDay && <div className="day">{dayLabel(message.created)}</div>}
@@ -266,14 +265,14 @@ function Transcript({
                           {chat.agentName}
                         </div>
                       )}
-                      <div className={streaming ? 'streaming' : undefined}>
+                      <div>
                         <MarkdownText text={message.text} />
                       </div>
                       <Files files={message.files} />
                       {agent && (
                         <div className="flex copy-response">
                           <Time date={message.created} />
-                          {!streaming && message.text && (
+                          {message.text && (
                             <CopyButton label="Copy response" text={() => message.text} />
                           )}
                         </div>
@@ -318,13 +317,15 @@ function Transcript({
               </div>
             </div>
           ))}
-          {chat.state === 'working' && chat.messages.at(-1)?.author === 'owner' && (
+          {chat.state === 'working' && (
             <div className="working">
-              <div className="by">
-                <Avatar name={chat.agentName} src={photoUrl} />
-                {chat.agentName}
-                <span className="sr-only"> is working</span>
-              </div>
+              {(showAgent || pending.length > 0) && (
+                <div className="by" aria-hidden="true">
+                  <Avatar name={chat.agentName} src={photoUrl} />
+                  {chat.agentName}
+                </div>
+              )}
+              <span className="sr-only">{chat.agentName} is working</span>
               <div className="thinking" aria-hidden="true">
                 Working
                 <span className="activity" aria-hidden="true">

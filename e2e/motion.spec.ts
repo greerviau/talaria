@@ -144,7 +144,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         messageId,
         text: 'The last backup',
       })
-      await expect(page.locator('.streaming')).toBeVisible()
+      await expect(page.locator('.agent').last()).toContainText('The last backup')
+      await expect(page.locator('.chat .working')).toBeVisible()
       await pause(640)
       core.receive('hermes', {
         id: randomUUID(),
@@ -153,10 +154,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         messageId,
         text: 'The last backup finished at **02:12**.',
       })
-      await expect(page.locator('.streaming strong')).toHaveText('02:12')
+      await expect(page.locator('.agent strong').last()).toHaveText('02:12')
       await pause(850)
       core.receive('hermes', { id: randomUUID(), type: 'complete', chatId, outcome: 'success' })
-      await expect(page.locator('.streaming, .chat .working')).toHaveCount(0)
+      await expect(page.locator('.chat .working')).toHaveCount(0)
       await page.evaluate(() => {
         new MutationObserver(() => {
           if (document.querySelector('.saving')) document.documentElement.dataset.saving = 'shown'
@@ -185,7 +186,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       else {
         await expect
           .poll(motions)
-          .toEqual(expect.arrayContaining(['settle', 'lift', 'breathe', 'confirm-send']))
+          .toEqual(expect.arrayContaining(['settle', 'lift', 'confirm-send']))
         expect((await motions()).filter((name) => name === 'enter')).toHaveLength(2)
       }
       const thumbnail = page.locator('.thumbnail')
