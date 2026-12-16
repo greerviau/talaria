@@ -12,6 +12,9 @@
   Without it, elements such as `.sr-only` labels extend the page, and dragging the reply field scrolls the whole app.
 - Keep the 48 px tap target when a control should look smaller. Draw the visible shape on the icon and leave the button transparent, as `.latest` does.
 - Keep the browser's tap highlight off. Give touch a neutral `:active` style, put hover styles inside `@media (hover: hover)`, and leave focus rings visible for keyboards.
+- Treat every button as a filled box, because its fill appears on hover and press even when it looks like plain text.
+  Keep 12 px beside a label and 4 px between the fill and any text or button next to it. The base `button` rule sets the 12 px, so do not lower it.
+  Add each new screen with a button to `e2e/buttons.spec.ts`, which measures both. Set `CAPTURE_DIR` to get screenshots with every fill visible.
 - Size answer buttons from their labels with `flex-basis: auto` in a row that wraps.
   A fixed basis of 100 px squeezed three buttons onto one row and split "(Recommended)" inside the word.
 
