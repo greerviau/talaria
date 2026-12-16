@@ -38,6 +38,7 @@ button {
   min-width: var(--control-size);
   min-height: var(--control-size);
   font-weight: 600;
+  padding: 0 12px;
   border-radius: 12px;
 }
 button:where(:enabled:active) {
@@ -98,6 +99,7 @@ main {
   padding-bottom: env(safe-area-inset-bottom);
 }
 .top {
+  gap: 4px;
   padding: 8px 8px 8px 24px;
   min-height: 68px;
   color: var(--metadata);
@@ -164,7 +166,7 @@ main {
   text-align: left;
   width: 100%;
   border-radius: 12px;
-  padding: 16px 12px 16px 60px;
+  padding: 16px 16px 16px 60px;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -179,26 +181,27 @@ main {
 }
 .move-chat,
 .move-notice button {
-  padding: 0 8px;
-  min-height: 44px;
   color: var(--action);
   font-size: 14px;
   gap: 4px;
 }
 .move-chat {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
+  right: 2px;
+  bottom: 2px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background-clip: padding-box;
 }
 .move-chat:enabled:hover {
-  background: var(--selection);
+  background-color: var(--selection);
 }
 .move-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin: 4px 16px;
-  padding: 0 8px 0 16px;
+  padding: 0 4px 0 16px;
   gap: 8px;
   border-radius: 12px;
   background: var(--bubble);
@@ -360,12 +363,12 @@ label {
 }
 .remove {
   overflow-wrap: anywhere;
-  padding: 0 8px;
 }
 .search {
   padding: 16px;
 }
 .search .bar {
+  margin-top: 4px;
   padding-left: 16px;
   gap: 8px;
 }
@@ -376,6 +379,10 @@ mark {
 .empty {
   padding: 32px 24px;
   overflow-wrap: anywhere;
+}
+.empty button {
+  width: fit-content;
+  margin: 8px 0 0 -12px;
 }
 .heading {
   padding: 8px;
@@ -399,7 +406,6 @@ mark {
 .heading .finish {
   color: var(--action);
   gap: 4px;
-  padding: 0 8px;
 }
 .actions {
   border: 0;
@@ -448,6 +454,15 @@ mark {
   color: var(--metadata);
   font-size: var(--metadata-size);
 }
+.copy-response button {
+  background: none;
+}
+.copy-response svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 8px;
+}
 .agent + .agent {
   margin-top: 8px;
 }
@@ -458,21 +473,22 @@ mark {
   font-size: 14px;
 }
 :where(.report) .flex {
-  padding: 8px 12px 8px 16px;
-  gap: 4px;
+  padding: 4px 8px 4px 16px;
 }
 .report strong {
   flex: 1;
   font-size: var(--list-size);
 }
 .report button {
-  min-height: 40px;
-  min-width: 40px;
+  padding: 0;
+  border: 4px solid transparent;
+  border-radius: 16px;
+  background-clip: padding-box;
   color: var(--metadata);
 }
 .report [aria-pressed="true"] {
   color: var(--action);
-  background: var(--bubble);
+  background-color: var(--bubble);
 }
 .report dl {
   display: grid;
@@ -734,6 +750,7 @@ label.preference {
   color: var(--failure);
 }
 .updates {
+  margin-top: 4px;
   overflow-wrap: anywhere;
   font-size: var(--list-size);
 }
@@ -745,6 +762,7 @@ label.preference {
   opacity: 0.65;
 }
 .versions {
+  margin-top: 4px;
   border-top: 1px solid var(--rule);
   padding: 12px 0 4px;
 }
@@ -810,7 +828,7 @@ label.preference {
     top: 0;
     height: 1px;
     left: 60px;
-    right: 12px;
+    right: 16px;
     background: var(--rule);
   }
   .mobile-only.preference {
@@ -832,13 +850,12 @@ label.preference {
     justify-content: space-between;
     align-items: center;
     border-top: 1px solid var(--rule);
-    padding: 8px 16px;
+    padding: 8px 12px;
   }
   .mailbox footer button {
     font-size: 14px;
     font-weight: 540;
     color: var(--metadata);
-    padding: 0 8px;
   }
   .new-topic {
     flex: none;
@@ -864,7 +881,7 @@ label.preference {
     padding-block: 8px;
   }
   .row {
-    padding: 12px 12px 12px 56px;
+    padding: 12px 16px 12px 56px;
     margin-bottom: 4px;
   }
   .row strong {
@@ -959,7 +976,7 @@ label.preference {
     left: 8px;
   }
   .tabs {
-    gap: 0;
+    gap: 4px;
     padding: 0 4px;
   }
   .heading {
@@ -976,8 +993,8 @@ label.preference {
 }
 .inbox-item:where(:has(.move-chat)) .reason {
   min-height: 44px;
-  margin-top: 0;
-  padding-right: 84px;
+  margin-top: 4px;
+  padding-right: 92px;
 }
 .prompt {
   border: 1px solid var(--rule);
@@ -1007,13 +1024,17 @@ label.preference {
   color: var(--action);
   margin: 4px auto -8px;
 }
-.choice + .choice {
-  margin-top: 8px;
+.more + .choice {
+  margin-top: 12px;
+}
+.more ~ [role="alert"] {
+  margin-top: 16px;
 }
 .choice button {
   flex: 1 1 100px;
+  min-width: fit-content;
   font-size: var(--list-size);
-  padding: 0 8px;
+  padding: 8px 12px;
   overflow-wrap: anywhere;
 }
 :where(.clarify) .choice button {
@@ -1062,6 +1083,7 @@ label.preference {
 }
 .compose-box .primary,
 .stop {
+  padding: 0;
   border-radius: 50%;
   border: 4px solid var(--paper);
 }
@@ -1171,7 +1193,9 @@ dialog section:not(.updates) > p {
   flex: none;
 }
 @media (max-width: 375px) {
-  dialog,
+  dialog {
+    padding-inline: 16px;
+  }
   .prompt {
     padding-inline: 12px;
   }
@@ -1200,6 +1224,7 @@ dialog section:not(.updates) > p {
   flex: 1;
 }
 .latest {
+  padding: 0;
   position: absolute;
   bottom: 0;
   left: 50%;
@@ -1326,6 +1351,7 @@ input::placeholder {
 
 .thumbnail,
 .picture {
+  padding: 0;
   cursor: zoom-in;
 }
 .picture {
@@ -1548,6 +1574,7 @@ input::placeholder {
     calc(8px + env(safe-area-inset-left));
 }
 .zoom-target {
+  padding: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -1589,6 +1616,8 @@ input::placeholder {
   position: absolute;
   top: 4px;
   right: 4px;
+  /* Code blocks are dark in both themes, so the light theme's fill would hide the icon. */
+  --bubble: color-mix(in srgb, var(--code-ink) 12%, transparent);
   color: var(--code-ink);
 }
 .code-block button:where(:focus-visible) {
@@ -1605,10 +1634,17 @@ input::placeholder {
   background: var(--code-bg);
   color: var(--code-ink);
 }
-dialog > header.flex > button {
+/* Line up the label or icon with the edge of the dialog's content. */
+dialog .flex > button {
   margin-right: -12px;
 }
+.copy-response button:where(:enabled:active) svg {
+  background: var(--bubble);
+}
 @media (hover: hover) {
+  .copy-response button:where(:enabled:hover) svg {
+    background: var(--bubble);
+  }
   .heading .finish:hover,
   .latest:hover svg {
     background: color-mix(in srgb, var(--selection), var(--action) 10%);

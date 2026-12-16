@@ -100,7 +100,7 @@ export function Prompt({
           )}
           {more && (
             <div id={moreId} className="choice">
-              {choice('session', 'Approve for session', 'Approving for session...')}
+              {choice('session', 'Approve for session', 'Approving...')}
               {choice('always', 'Always approve', 'Saving approval...')}
             </div>
           )}
