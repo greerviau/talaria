@@ -139,6 +139,15 @@ export function Files({
     const upload = local?.[index]
     const url = `/api/files/${encodeURIComponent(file.id)}`
     const image = isImage(file.mime)
+    if (sentAt === undefined)
+      return image ? (
+        <div className="received-picture" key={file.id}>
+          <ImagePreview url={url} name={file.name} />
+          <ReceivedFile file={file} url={url} />
+        </div>
+      ) : (
+        <ReceivedFile key={file.id} file={file} url={url} />
+      )
     return (
       <Fragment key={file.id}>
         {image && (
@@ -152,23 +161,14 @@ export function Files({
             }
           />
         )}
-        {sentAt === undefined ? (
-          <ReceivedFile file={file} url={url} />
-        ) : (
-          <div className={image ? 'image-info' : 'file-info'}>
-            <a
-              className="file"
-              href={url}
-              download={file.name}
-              aria-label={`Download ${file.name}`}
-            >
-              {image ? <Download size={18} /> : <FileText size={22} />}
-              <b title={file.name}>{file.name}</b>
-              {!image && <span>{fileSize(file.size)}</span>}
-            </a>
-            {file === files.at(-1) && <SentTime date={sentAt} />}
-          </div>
-        )}
+        <div className={image ? 'image-info' : 'file-info'}>
+          <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
+            {image ? <Download size={18} /> : <FileText size={22} />}
+            <b title={file.name}>{file.name}</b>
+            {!image && <span>{fileSize(file.size)}</span>}
+          </a>
+          {file === files.at(-1) && <SentTime date={sentAt} />}
+        </div>
       </Fragment>
     )
   })
