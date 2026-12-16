@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Locator } from '@playwright/test'
 import { captureScreen, signIn, test } from './fixture.ts'
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
@@ -189,4 +189,93 @@ test('document-only, captioned and mixed attachments align timestamps with downl
     expect(delta).toBeLessThan(1)
   }
   await captureScreen(page, 'documents')
+})
+
+test('received files are cards that download from anywhere on the card', async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server)
+  const picture = await page.locator('.wordmark').screenshot()
+  const name = 'hey_hermes_v3_quantized_int8_2026-12-16_final.onnx'
+  server.core.receive('hermes', {
+    type: 'message',
+    proactive: true,
+    id: crypto.randomUUID(),
+    messageId: crypto.randomUUID(),
+    text: 'Here are the files.',
+    files: [
+      { name, mime: 'application/octet-stream', data: Buffer.from('model').toString('base64') },
+      { name: 'scores.png', mime: 'image/png', data: picture.toString('base64') },
+    ],
+  })
+  await page.locator('.row').tap()
+  const card = page.getByRole('link', { name: `Download ${name}` })
+  const image = page.getByRole('link', { name: 'Download scores.png' })
+  await expect(card).toContainText('ONNX, 5 B')
+  await expect(image).toContainText('PNG, ')
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const link of [card, image]) {
+      const bounds = await link.boundingBox()
+      const button = await link.locator('.get').boundingBox()
+      if (!bounds || !button) throw new Error('Missing download control')
+      expect(bounds.height).toBeGreaterThanOrEqual(48)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width)
+      expect(button.width).toBe(40)
+      expect(button.x + button.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+    }
+    const bounds = await card.boundingBox()
+    expect(bounds?.height).toBe(64)
+    expect(bounds?.width).toBeLessThanOrEqual(360)
+    await captureScreen(page, `files-${width}`)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [link, file] of [
+    [card, name],
+    [image, 'scores.png'],
+  ] as const) {
+    const download = page.waitForEvent('download')
+    await link.tap({ position: { x: 8, y: 24 } })
+    expect((await download).suggestedFilename()).toBe(file)
+  }
+})
+
+test('the download button under a received image follows the image width', async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server)
+  const icon = await page.locator('.wordmark').screenshot()
+  await page.setViewportSize({ width: 844, height: 390 })
+  const wide = await page.screenshot({ animations: 'disabled' })
+  server.core.receive('hermes', {
+    type: 'message',
+    proactive: true,
+    id: crypto.randomUUID(),
+    messageId: crypto.randomUUID(),
+    text: 'Here are the images.',
+    files: [
+      { name: 'wide.png', mime: 'image/png', data: wide.toString('base64') },
+      { name: 'icon.png', mime: 'image/png', data: icon.toString('base64') },
+    ],
+  })
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.locator('.row').click()
+  const right = async (locator: Locator) => {
+    const bounds = await locator.boundingBox()
+    if (!bounds) throw new Error('Missing element')
+    return bounds.x + bounds.width
+  }
+  const row = (name: string) => page.getByRole('link', { name: `Download ${name}` })
+  const images = page.locator('.agent .picture img')
+  await expect(images.first()).toHaveJSProperty('naturalWidth', 844)
+  await expect(images.last()).toHaveJSProperty('complete', true)
+  expect((await images.first().boundingBox())?.width).toBeGreaterThan(600)
+  expect(await right(row('wide.png'))).toBeCloseTo(await right(images.first()), 0)
+  expect((await row('icon.png').boundingBox())?.width).toBe(360)
+  await captureScreen(page, 'image-rows')
+  await page.setViewportSize({ width: 320, height: 844 })
+  for (const name of ['wide.png', 'icon.png'])
+    expect(await right(row(name))).toBeLessThanOrEqual(304)
 })

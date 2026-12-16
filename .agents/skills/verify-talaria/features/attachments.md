@@ -10,6 +10,7 @@ Open Add attachments in a new conversation or a reply. On a phone, tap Camera to
 Use Photo library or Choose files for existing files. Open a thumbnail to zoom.
 Use the filename to download the original.
 Ask Hermes for a file in a conversation. The file arrives as a message below the reply.
+Tap anywhere on a received file's card, or on the row below a received image, to download it.
 
 ## Driving it
 

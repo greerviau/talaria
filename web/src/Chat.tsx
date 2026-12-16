@@ -103,6 +103,33 @@ function SentTime({ date }: { date: number }) {
   )
 }
 
+function fileSize(size: number) {
+  if (size < 1024) return `${size} B`
+  if (size < 1024 * 1024) return `${Math.ceil(size / 1024)} KB`
+  return `${(size / 1024 / 1024).toFixed(1)} MB`
+}
+
+function ReceivedFile({ file, url }: { file: Message['files'][number]; url: string }) {
+  const image = isImage(file.mime)
+  const size = fileSize(file.size)
+  const type = /[^.]\.([a-z0-9]{1,8})$/i.exec(file.name)?.[1]?.toUpperCase()
+  return (
+    <a
+      className={image ? 'received-file received-image' : 'received-file'}
+      href={url}
+      download={file.name}
+      aria-label={`Download ${file.name}, ${size}`}
+    >
+      {!image && <FileText size={24} />}
+      <div>
+        <b title={file.name}>{file.name}</b>
+        <span>{type ? `${type}, ${size}` : size}</span>
+      </div>
+      <Download className="get" size={40} />
+    </a>
+  )
+}
+
 export function Files({
   files,
   sentAt,
@@ -112,6 +139,15 @@ export function Files({
     const upload = local?.[index]
     const url = `/api/files/${encodeURIComponent(file.id)}`
     const image = isImage(file.mime)
+    if (sentAt === undefined)
+      return image ? (
+        <div className="received-picture" key={file.id}>
+          <ImagePreview url={url} name={file.name} />
+          <ReceivedFile file={file} url={url} />
+        </div>
+      ) : (
+        <ReceivedFile key={file.id} file={file} url={url} />
+      )
     return (
       <Fragment key={file.id}>
         {image && (
@@ -129,15 +165,9 @@ export function Files({
           <a className="file" href={url} download={file.name} aria-label={`Download ${file.name}`}>
             {image ? <Download size={18} /> : <FileText size={22} />}
             <b title={file.name}>{file.name}</b>
-            <span>
-              {file.size < 1024
-                ? `${file.size} B`
-                : file.size < 1024 * 1024
-                  ? `${Math.ceil(file.size / 1024)} KB`
-                  : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
-            </span>
+            {!image && <span>{fileSize(file.size)}</span>}
           </a>
-          {sentAt !== undefined && file === files.at(-1) && <SentTime date={sentAt} />}
+          {file === files.at(-1) && <SentTime date={sentAt} />}
         </div>
       </Fragment>
     )
