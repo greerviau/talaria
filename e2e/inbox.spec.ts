@@ -279,7 +279,11 @@ test('Working stays below the last message until Hermes finishes', async ({ page
   await expect.poll(belowLastMessage).toBe(true)
   await expect(names).toHaveCount(1)
   await expect(chat.getByRole('button', { name: 'Copy response' })).toHaveCount(2)
+  await expect(chat.getByText('Working', { exact: true })).toBeVisible()
   await captureScreen(page, 'working')
+  await page.setViewportSize({ width: 320, height: 680 })
+  await expect.poll(belowLastMessage).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await captureScreen(page, 'working-dark')
 
