@@ -238,6 +238,9 @@ test('Hermes replies share a header until the next owner message', async ({ page
   await expect(page.locator('.agent .copy-response time')).toHaveCount(4)
   const copies = page.getByRole('button', { name: 'Copy response' })
   await expect(copies).toHaveCount(4)
+  const target = await copies.first().boundingBox()
+  expect(target?.width).toBeGreaterThanOrEqual(48)
+  expect(target?.height).toBeGreaterThanOrEqual(48)
   await captureScreen(page, 'grouped')
   await copies.nth(1).click()
   await expect
