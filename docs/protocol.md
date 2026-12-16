@@ -89,3 +89,9 @@ Both directions carry attachments in a `files` array. Each object contains
 a display filename `name`, a MIME type `mime` and standard base64 `data`.
 The limit is 20 MiB of decoded bytes per message. Treat filenames as display
 text and generate local storage paths independently.
+
+Hermes has no attachment tool. The plugin's platform hint tells the model to
+write `MEDIA:/absolute/path/to/file` in a reply. Hermes removes the tag, checks
+the path against its delivery policy and passes the file to the plugin. Each
+file arrives as its own message. A conversation keeps the hint it started with
+until Hermes rebuilds its system prompt.

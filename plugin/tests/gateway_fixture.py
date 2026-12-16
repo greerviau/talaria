@@ -74,7 +74,17 @@ class Model(BaseHTTPRequestHandler):
                 "terminal", command="hermes send --to talaria:one 'in-process delivery'"
             )
         elif "REPORT_FILE" in user:
-            output = f"Attached. MEDIA:{self.server.report}"
+            # Attach only when the platform hint taught the tag, as a real model would.
+            taught = any(
+                "Talaria" in text(m) and "MEDIA:/absolute/path" in text(m)
+                for m in messages
+                if m["role"] == "system"
+            )
+            output = (
+                f"Attached. MEDIA:{self.server.report}"
+                if taught
+                else "I have no way to attach files."
+            )
         elif "SLOW" in user:
             output = "Waiting for interruption. " * 80
             delay = 0.2
