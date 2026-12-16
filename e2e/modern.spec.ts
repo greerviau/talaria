@@ -32,6 +32,38 @@ test('one desktop composer keeps both drafts through sidebar and theme changes',
   await expect(reply).toHaveValue('A separate reply')
 })
 
+test('typing a new conversation adds no heading above the field', async ({ page, server }) => {
+  await signIn(page, server)
+  const form = page.getByRole('form', { name: 'Start a conversation' })
+  const label = form.locator('label')
+  const input = page.getByRole('textbox', { name: 'New conversation' })
+  for (const width of [320, 400, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await input.fill('')
+    await expect(label).toHaveCSS('clip-path', 'inset(50%)')
+    const empty = await form.boundingBox()
+    await input.fill('Unsent idea')
+    await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled()
+    await expect(label).toHaveCSS('clip-path', 'inset(50%)')
+    await expect
+      .poll(async () => (await form.boundingBox())?.height, { message: `${width}px` })
+      .toBe(empty?.height)
+  }
+})
+
+test('pressing Enter moves focus to the conversation title without outlining it', async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server)
+  const input = page.getByRole('textbox', { name: 'New conversation' })
+  await input.fill('Storage report')
+  await input.press('Enter')
+  const title = page.getByRole('heading', { level: 1, name: 'Storage report' })
+  await expect(title).toBeFocused()
+  await expect(title).toHaveCSS('outline-style', 'none')
+})
+
 test('starting a new conversation after leaving a search result focuses the composer', async ({
   page,
   server,

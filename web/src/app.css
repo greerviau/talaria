@@ -55,6 +55,10 @@ button:where(:disabled) {
   outline: 3px solid var(--action);
   outline-offset: -3px;
 }
+/* Opening a conversation focuses its title for screen readers. It is not a control. */
+h1:focus-visible {
+  outline: none;
+}
 svg {
   flex: none;
   display: block;
@@ -343,9 +347,6 @@ label {
 }
 .tools {
   justify-content: space-between;
-}
-.tools label {
-  margin-bottom: 0;
 }
 .tools button,
 .remove {
@@ -1118,7 +1119,7 @@ label.preference {
 .tools button {
   flex: none;
 }
-.tools:has(button, label:not(.sr-only), .saving) {
+.tools:has(button, .saving) {
   margin-bottom: 8px;
 }
 .table-wrap {
