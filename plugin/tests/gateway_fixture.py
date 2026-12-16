@@ -81,7 +81,7 @@ class Model(BaseHTTPRequestHandler):
                 if m["role"] == "system"
             )
             output = (
-                f"Attached. MEDIA:{self.server.report}"
+                f"Attached.\nMEDIA:{self.server.report}\nMEDIA:{self.server.weights}"
                 if taught
                 else "I have no way to attach files."
             )
@@ -140,6 +140,9 @@ def profile(home, url, secret, timeout=30):
         model.title_ready.set()
         model.report = Path(home) / "report.txt"
         model.report.write_text("attachment data")
+        # Hermes parses extensions it does not recognize on a separate path.
+        model.weights = Path(home) / "weights.onnx"
+        model.weights.write_bytes(b"\x00model")
         config = {
             "model": {
                 "provider": "custom",

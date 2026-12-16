@@ -320,8 +320,8 @@ def register(ctx):
             "You are in Talaria, a private chat with the owner. It renders Markdown. "
             "You can send files natively: write MEDIA:/absolute/path/to/file on its own "
             "line in your reply, outside code formatting. Any file type works, up to "
-            f"{MAX_FILES_BYTES // 1024**2} MiB per file. Images appear inline and other "
-            "files appear as downloads. When the owner asks for a file, send it this way "
-            "instead of uploading it elsewhere."
+            f"{MAX_FILES_BYTES // 1024**2} MiB per file. PNG, JPEG, GIF and WebP images "
+            "appear inline and other files appear as downloads. When the owner asks for a "
+            "file, send it this way instead of uploading it elsewhere."
         ),
     )

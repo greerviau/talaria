@@ -238,7 +238,10 @@ class GatewayTests(GatewayCase):
             for e in self.events
             if e.get("chatId") == "two" and e.get("files")
         ]
-        self.assertEqual(files[0][0]["name"], "report.txt")
+        self.assertEqual(
+            [file["name"] for sent in files for file in sent],
+            ["report.txt", "weights.onnx"],
+        )
         await self.command("inbound", "upload", text="Read this file", files=files[0])
         await self.wait("complete", "upload")
         cached = next(
