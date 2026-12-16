@@ -60,6 +60,18 @@ test('file links encode ids and only preview supported image types', () => {
   expect(result).toContain('download="a.svg"')
 })
 
+test.each([
+  ['hey_hermes.onnx', 'ONNX, 201 KB'],
+  ['backup.tar.gz', 'GZ, 201 KB'],
+  ['Makefile', '201 KB'],
+  ['.gitignore', '201 KB'],
+])('received files show their type and size (%s)', (name, detail) => {
+  const file = { id: 'a', name, mime: 'application/octet-stream', size: 200.6 * 1024 }
+  const result = html(<Files files={[file]} />)
+  expect(result).toContain(`<span>${detail}</span>`)
+  expect(result).toContain(`aria-label="Download ${name}, 201 KB"`)
+})
+
 test('highlight follows whole words even when the index folds accents', () => {
   expect(html(<Highlight text={'cafeteria and caf\u00e9'} query="CAFE" />)).toBe(
     'cafeteria and <mark>caf\u00e9</mark>',

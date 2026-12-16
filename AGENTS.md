@@ -43,6 +43,7 @@ Conversations:
 - Jump to latest is a small translucent circle with a down chevron. It disappears at the bottom of the conversation.
 - Stop is a translucent red circle with a brighter red square, inside the reply field. It takes the place of Send until the owner types, then both show.
 - Images keep their proportions and use the message width, in both directions. Small images are not enlarged. Tapping one opens the in-app viewer. Download is a separate action.
+- A file from Hermes is a card with its name, type, size and a round download button. Tapping anywhere on the card downloads it. A received image has the same button below it. Files the owner sent keep a plain row.
 
 Composing:
 

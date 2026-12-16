@@ -1409,8 +1409,66 @@ input::placeholder {
   display: block;
   padding: 4px 8px;
 }
-:where(.you .image-info) .file span {
-  display: none;
+.received-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--panel);
+  color: inherit;
+  text-decoration: none;
+}
+.received-file > svg {
+  flex: none;
+  color: var(--metadata);
+}
+.received-file div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.received-file b {
+  overflow: hidden;
+  font-size: var(--list-size);
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.received-file span {
+  font-size: var(--metadata-size);
+  line-height: 18px;
+  color: var(--metadata);
+}
+.received-file .get {
+  padding: 10px;
+  border-radius: 50%;
+  background: var(--selection);
+  color: var(--action);
+}
+.received-image {
+  min-height: 56px;
+  margin-top: 0;
+  padding: 0 8px 0 0;
+  border: none;
+  background: none;
+}
+.received-file:not(.received-image):active,
+.received-image:active .get {
+  background: var(--bubble);
+}
+@media (hover: hover) {
+  .received-file:not(.received-image):hover {
+    background: var(--bubble);
+  }
+}
+.received-file + .copy-response {
+  min-height: 32px;
 }
 
 .preview-error {
@@ -1803,9 +1861,6 @@ dialog > header.flex > button {
   margin-top: 8px;
   color: var(--action);
   font-size: var(--list-size);
-}
-.agent .image-info .file span {
-  margin-left: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .heading .finish {
