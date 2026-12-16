@@ -158,7 +158,7 @@ export function Composer({
         {waiting ? (
           <span aria-live="polite">Waiting for your answer</span>
         ) : (
-          <label className={!chatId && hasDraft ? undefined : 'sr-only'} htmlFor={id}>
+          <label className="sr-only" htmlFor={id}>
             {label}
           </label>
         )}

@@ -47,6 +47,7 @@ Composing:
 
 - Attachments open from a plus button: Camera on touch devices, then Photo library and Choose files.
 - An attached image shows a thumbnail before it is sent.
+- The message field has no visible label above it, empty or typed in. Keep its accessible name.
 - Leave spelling and autocorrect to the phone's keyboard.
 - Content shared from another app opens a draft. It is never sent automatically.
 
